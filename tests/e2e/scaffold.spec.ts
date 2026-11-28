@@ -68,7 +68,7 @@ test("protected home rejects missing and fabricated sessions", async ({ context,
   const anonymous = await request.get("/", { maxRedirects: 0 });
   expect(anonymous.status()).toBe(307);
   expect(anonymous.headers()["cache-control"]).toBe("private, no-store");
-  expect(new URL(anonymous.headers().location).pathname).toBe("/login");
+  expect(anonymous.headers().location).toBe("https://example.test/login");
 
   await context.addCookies([
     { name: "better-auth.session_token", value: "fabricated", url: "http://127.0.0.1:3100" },

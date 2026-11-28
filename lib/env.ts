@@ -3,8 +3,12 @@ import "server-only";
 import { z } from "zod";
 
 const postgresUrlSchema = z.url().refine((value) => {
-  const protocol = new URL(value).protocol;
-  return protocol === "postgres:" || protocol === "postgresql:";
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "postgres:" || protocol === "postgresql:";
+  } catch {
+    return false;
+  }
 });
 
 const databaseEnvironmentSchema = z.object({

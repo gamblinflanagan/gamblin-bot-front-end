@@ -29,7 +29,13 @@ export function middleware(request: NextRequest) {
   const hasSessionCookie =
     request.cookies.has("better-auth.session_token") || request.cookies.has("__Secure-better-auth.session_token");
   if (request.nextUrl.pathname === "/" && !hasSessionCookie) {
-    return pageSecurityHeaders(NextResponse.redirect(new URL("/login", request.url)), contentSecurityPolicy);
+    const publicOrigin = process.env.BETTER_AUTH_URL;
+    if (!publicOrigin) throw new Error("BETTER_AUTH_URL is required for authentication redirects.");
+    const loginUrl = new URL("/login", publicOrigin);
+    if (process.env.NODE_ENV === "production" && loginUrl.protocol !== "https:") {
+      throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
+    }
+    return pageSecurityHeaders(NextResponse.redirect(loginUrl), contentSecurityPolicy);
   }
 
   return pageSecurityHeaders(

@@ -25,6 +25,7 @@
     "test:auth:dev": "tsx --conditions=react-server scripts/test-auth-dev.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-ssm": "3.1179.0",
     "@better-auth/drizzle-adapter": "1.7.27",
     "@neondatabase/serverless": "1.2.0",
     "@tanstack/react-query": "5.107.1",
@@ -54,6 +55,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29",
     "jsdom": "31.0.0",

@@ -1,6 +1,7 @@
 import { cp, lstat, mkdir, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const standalone = path.join(root, ".next", "standalone");
@@ -97,8 +98,24 @@ await cp(path.join(root, ".next", "static"), path.join(output, ".next", "static"
 if (await exists(path.join(root, "public"))) {
   await cp(path.join(root, "public"), path.join(output, "public"), { recursive: true, filter: shouldCopy });
 }
-await cp(path.join(root, "index.js"), path.join(output, "index.js"));
-await cp(path.join(root, "lambda-runtime.cjs"), path.join(output, "lambda-runtime.cjs"));
+const launcher = await build({
+  entryPoints: [path.join(root, "index.js")],
+  outfile: path.join(output, "index.js"),
+  bundle: true,
+  platform: "node",
+  target: "node24",
+  format: "esm",
+  banner: {
+    js: "import { createRequire as __lambdaCreateRequire } from 'node:module'; const require = __lambdaCreateRequire(import.meta.url);",
+  },
+  external: ["./server.js"],
+  metafile: true,
+  logLevel: "silent",
+});
+const sdkIncluded = Object.keys(launcher.metafile.inputs).some((input) =>
+  input.split(path.sep).join("/").includes("@aws-sdk/client-ssm/"),
+);
+if (!sdkIncluded) throw new Error("Lambda launcher bundle does not include @aws-sdk/client-ssm.");
 await writeFile(
   path.join(output, "package.json"),
   `${JSON.stringify(

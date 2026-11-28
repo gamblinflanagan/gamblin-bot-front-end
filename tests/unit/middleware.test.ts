@@ -1,12 +1,22 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config, middleware } from "@/middleware";
 
 describe("middleware", () => {
-  it("redirects a request without a session cookie with private security headers", () => {
-    const response = middleware(new NextRequest("http://localhost/"));
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://example.test");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("redirects without a session cookie using the public origin despite a spoofed host", () => {
+    const response = middleware(
+      new NextRequest("http://localhost/", { headers: { host: "some-other-host.example" } }),
+    );
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost/login");
+    expect(response.headers.get("location")).toBe("https://example.test/login");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });

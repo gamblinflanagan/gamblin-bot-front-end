@@ -20,7 +20,7 @@ const child = spawn(process.execPath, [server], {
     PORT: "3100",
     DATABASE_URL: "",
     BETTER_AUTH_SECRET: "",
-    BETTER_AUTH_URL: "",
+    BETTER_AUTH_URL: "https://example.test",
     BETTER_AUTH_TRUSTED_ORIGINS: "",
     BACKEND_API_URL: "",
     BACKEND_API_KEY: "",

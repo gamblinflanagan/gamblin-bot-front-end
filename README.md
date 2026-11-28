@@ -103,23 +103,29 @@ Build the standalone application and assemble `lambda-package/` with:
 pnpm build:lambda
 ```
 
-The package contains the traced standalone ES-module server, minimal production dependencies, static assets, `public/` when present, and the `index.js` entry point. Environment files, tests, `.neon`, and repository metadata are not packaged. The command prints the package size, rejects anything over AWS Lambda Web Functions' 512 MB unzipped revision limit, and rejects native binaries that are not built for Linux arm64.
+The package contains the traced standalone ES-module server, minimal production dependencies, static assets, `public/` when present, and an `index.js` launcher with `@aws-sdk/client-ssm` bundled into it. Environment files, tests, `.neon`, and repository metadata are not packaged. The command prints the package size, rejects anything over AWS Lambda Web Functions' 512 MB unzipped revision limit, and rejects native binaries that are not built for Linux arm64.
 
-The launcher maps `AWS_LAMBDA_HTTP_ENDPOINT` to Next.js standalone's `HOSTNAME` and `PORT`, defaulting to `0.0.0.0:3000` only when the Lambda variable is absent. Supply environment values through the deployment runtime, never files in the package:
+The launcher maps `AWS_LAMBDA_HTTP_ENDPOINT` to Next.js standalone's `HOSTNAME` and `PORT`, defaulting to `0.0.0.0:3000` only when the Lambda variable is absent. Supply non-secret environment values through the deployment runtime, never files in the package:
 
 | Variable | Required in Lambda | Secret | Purpose |
 | --- | --- | --- | --- |
 | `AWS_LAMBDA_HTTP_ENDPOINT` | Supplied by Lambda | No | Runtime listen address. |
-| `DATABASE_URL` | Yes | **Yes** | Pooled Neon connection for the limited production role. |
-| `BETTER_AUTH_SECRET` | Yes | **Yes** | Auth signing secret. |
-| `BETTER_AUTH_URL` | Yes | No | HTTPS application origin. |
+| `SECRETS_PARAMETER_PREFIX` | Yes for deployed secrets | No | SSM path such as `/gamblinbot/prod/`; unset for local runs. |
+| `AWS_REGION` | No | No | SSM Region; defaults to `us-east-1`. |
+| `DATABASE_URL` | Loaded from SSM | **Yes** | Pooled Neon connection for the limited production role. |
+| `BETTER_AUTH_SECRET` | Loaded from SSM | **Yes** | Auth signing secret. |
+| `BETTER_AUTH_URL` | Yes | No | Public HTTPS application origin used by Better Auth. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Yes | No | Comma-separated exact HTTPS origins. |
 | `BACKEND_API_URL` | Yes | No | Server-only backend origin; no Lambda localhost fallback. |
-| `BACKEND_API_KEY` | No | **Yes** | Bearer token if the backend requires one. |
+| `BACKEND_API_KEY` | No | **Yes** | Optional bearer token loaded from SSM when configured. |
 | `HOSTNAME`, `PORT` | Set by launcher | No | Next.js listen settings derived from the Lambda endpoint. |
 | `NODE_ENV` | Set by launcher | No | Production mode by default. |
 
-`DATABASE_URL_UNPOOLED` is also **secret**, but is used for local development and migrations rather than the production runtime. `SENTRY_DSN` remains reserved and unread. There are no `NEXT_PUBLIC_*` variables. In production the launcher reports missing required variables by name and exits before loading Next.js. Invalid or partial auth configuration remains unavailable, and protected pages continue to require an authoritative server-side session.
+When `SECRETS_PARAMETER_PREFIX` is set, the launcher uses the AWS SDK default credential chain to call recursive, decrypted `GetParametersByPath` until all pages are loaded. Only the final path segments `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BACKEND_API_KEY` are accepted; unexpected names are ignored with names-only warnings. Requests time out after five seconds and the client makes at most two attempts. Missing required secrets or SSM failures stop startup before Next.js loads, without printing parameter values. With no prefix, local startup and tests retain the previous environment-based behavior.
+
+`DATABASE_URL_UNPOOLED` is also **secret**, but is used for local development and migrations rather than the production runtime. `SENTRY_DSN` remains reserved and unread. There are no `NEXT_PUBLIC_*` variables. In production the launcher reports missing required variables by name and exits before loading Next.js. Invalid or partial auth configuration remains unavailable, and protected pages continue to require an authoritative server-side session. Middleware and Better Auth both build authentication redirects from the configured `BETTER_AUTH_URL`; neither derives a public redirect from the Lambda Host header. Other application redirects remain relative.
+
+The execution role needs only `ssm:GetParametersByPath` on `arn:aws:ssm:<region>:<account-id>:parameter/gamblinbot/prod/*` (substitute the configured path; parameter ARNs omit its leading slash). If SecureString parameters use a customer-managed KMS key, also grant `kms:Decrypt` on `arn:aws:kms:<region>:<account-id>:key/<key-id>`. The AWS-managed `aws/ssm` key normally needs no additional KMS grant. No parameter-write, `DescribeParameters`, or broad wildcard permissions are required.
 
 All rendered HTML and `/api/*` responses use `Cache-Control: private, no-store`; static framework assets remain cacheable. Security headers include HSTS, `nosniff`, a strict-origin referrer policy, and a per-request nonce-based CSP with `frame-ancestors 'none'`. Production CSP does not allow inline scripts or eval. `/api/health` returns `{"status":"ok"}` without contacting auth, the database, or the Python backend.
 

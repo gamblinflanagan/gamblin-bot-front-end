@@ -60,6 +60,14 @@ describe("auth environment", () => {
 
   it("fails closed for partial or malformed configuration", () => {
     expect(getAuthEnvironment({ DATABASE_URL: valid.DATABASE_URL })).toBeNull();
+    expect(
+      getAuthEnvironment({
+        DATABASE_URL: "",
+        BETTER_AUTH_SECRET: "",
+        BETTER_AUTH_URL: "https://example.test",
+        BETTER_AUTH_TRUSTED_ORIGINS: "",
+      }),
+    ).toBeNull();
     expect(getAuthEnvironment({ ...valid, BETTER_AUTH_SECRET: "short" })).toBeNull();
     expect(getAuthEnvironment({ ...valid, DATABASE_URL: "https://example.com" })).toBeNull();
     expect(getAuthEnvironment({ ...valid, BETTER_AUTH_URL: "http://example.com" })).toBeNull();
