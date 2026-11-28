@@ -18,14 +18,15 @@
     "test:e2e": "pnpm build && pnpm run prepare:standalone && playwright test",
     "prepare:standalone": "node scripts/prepare-standalone.mjs",
     "check:versions": "node scripts/check-versions.mjs",
-    "check": "pnpm run check:versions && pnpm lint && pnpm typecheck && pnpm test && pnpm run test:e2e",
+    "test:lambda:headers": "pnpm build:lambda && node scripts/test-lambda-headers.mjs",
+    "check": "pnpm run check:versions && pnpm lint && pnpm typecheck && pnpm test && pnpm run test:e2e && pnpm run test:lambda:headers",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "users": "tsx --conditions=react-server scripts/users.ts",
     "test:auth:dev": "tsx --conditions=react-server scripts/test-auth-dev.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-ssm": "3.1179.0",
+    "@aws-sdk/client-ssm": "3.1175.0",
     "@better-auth/drizzle-adapter": "1.7.27",
     "@neondatabase/serverless": "1.2.0",
     "@tanstack/react-query": "5.107.1",

@@ -135,6 +135,8 @@ For a local package smoke test, provide synthetic production-shaped values direc
 AWS_LAMBDA_HTTP_ENDPOINT=127.0.0.1:3100 node lambda-package/index.js
 ```
 
+`pnpm test:lambda:headers` rebuilds the package, starts its actual `index.js` on port 3100 with synthetic environment values, and asserts the exact security and cache headers on `/api/health`, `/login`, and `/api/auth/get-session`. It does not read `.env.local`, contact SSM, or use real credentials, and it stops the child server after the test.
+
 Production auth requires HTTPS origins and Secure cookies. Do not weaken those settings to test sign-in over plain HTTP. The health response proves only that the HTTP server is running.
 
 Next.js optionally uses platform-specific SWC and Sharp binaries during builds/image optimization. SWC is not traced into this runtime. Because the app does not use `next/image`, the unused Sharp/libvips pipeline is explicitly excluded rather than shipping its Darwin arm64 binaries; adding Next image optimization later requires a Linux arm64 packaging review. The package audit rejects any remaining non-Linux-arm64 native artifacts. Neon Serverless, Drizzle, Better Auth, and the app's WebSocket path are JavaScript. Tailwind, Lightning CSS, Rollup, esbuild, Vite, and Vitest native tooling is development-only and excluded from the package.
@@ -148,6 +150,7 @@ pnpm run check:versions   # actual resolved Next/React security floors
 pnpm test                 # Vitest unit/component tests
 pnpm exec playwright install chromium
 pnpm run test:e2e         # build, package standalone assets, run browser smoke tests
+pnpm test:lambda:headers  # build and test the actual Lambda package headers
 make check                # complete check wrapper
 ```
 
