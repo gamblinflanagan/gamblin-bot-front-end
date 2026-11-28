@@ -4,7 +4,7 @@ import { getAuth } from "@/lib/auth";
 function unavailable(status: 500 | 503) {
   return Response.json(
     { error: status === 503 ? "Authentication is not configured." : "Authentication is unavailable." },
-    { status, headers: { "Cache-Control": "no-store" } },
+    { status, headers: { "Cache-Control": "private, no-store" } },
   );
 }
 

@@ -6,7 +6,7 @@ import { getServerSession } from "@/lib/session";
 type BackendPath = "/data" | "/record" | "/status";
 
 function error(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function proxyBackendRequest(path: BackendPath) {
@@ -38,7 +38,7 @@ export async function proxyBackendRequest(path: BackendPath) {
 
     try {
       const data: unknown = await response.json();
-      return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
     } catch {
       return error("Backend returned invalid JSON.", 502);
     }

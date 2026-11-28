@@ -11,7 +11,7 @@ describe("unconfigured auth routes", () => {
     for (const handler of [GET, POST]) {
       const response = await handler(new Request("http://localhost/api/auth/sign-in/email", { method: "POST" }));
       expect(response.status).toBe(503);
-      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
       await expect(response.json()).resolves.toEqual({ error: "Authentication is not configured." });
     }
   });

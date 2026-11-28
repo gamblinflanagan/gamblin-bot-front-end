@@ -95,6 +95,44 @@ Run the real auth integration check against the dev branch with `pnpm test:auth:
 - Responsive desktop/mobile layout and system light/dark colors recreated with Tailwind/shadcn.
 - Admin is not part of this port.
 
+## Lambda Web Function packaging
+
+Build the standalone application and assemble `lambda-package/` with:
+
+```sh
+pnpm build:lambda
+```
+
+The package contains the traced standalone ES-module server, minimal production dependencies, static assets, `public/` when present, and the `index.js` entry point. Environment files, tests, `.neon`, and repository metadata are not packaged. The command prints the package size, rejects anything over AWS Lambda Web Functions' 512 MB unzipped revision limit, and rejects native binaries that are not built for Linux arm64.
+
+The launcher maps `AWS_LAMBDA_HTTP_ENDPOINT` to Next.js standalone's `HOSTNAME` and `PORT`, defaulting to `0.0.0.0:3000` only when the Lambda variable is absent. Supply environment values through the deployment runtime, never files in the package:
+
+| Variable | Required in Lambda | Secret | Purpose |
+| --- | --- | --- | --- |
+| `AWS_LAMBDA_HTTP_ENDPOINT` | Supplied by Lambda | No | Runtime listen address. |
+| `DATABASE_URL` | Yes | **Yes** | Pooled Neon connection for the limited production role. |
+| `BETTER_AUTH_SECRET` | Yes | **Yes** | Auth signing secret. |
+| `BETTER_AUTH_URL` | Yes | No | HTTPS application origin. |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Yes | No | Comma-separated exact HTTPS origins. |
+| `BACKEND_API_URL` | Yes | No | Server-only backend origin; no Lambda localhost fallback. |
+| `BACKEND_API_KEY` | No | **Yes** | Bearer token if the backend requires one. |
+| `HOSTNAME`, `PORT` | Set by launcher | No | Next.js listen settings derived from the Lambda endpoint. |
+| `NODE_ENV` | Set by launcher | No | Production mode by default. |
+
+`DATABASE_URL_UNPOOLED` is also **secret**, but is used for local development and migrations rather than the production runtime. `SENTRY_DSN` remains reserved and unread. There are no `NEXT_PUBLIC_*` variables. In production the launcher reports missing required variables by name and exits before loading Next.js. Invalid or partial auth configuration remains unavailable, and protected pages continue to require an authoritative server-side session.
+
+All rendered HTML and `/api/*` responses use `Cache-Control: private, no-store`; static framework assets remain cacheable. Security headers include HSTS, `nosniff`, a strict-origin referrer policy, and a per-request nonce-based CSP with `frame-ancestors 'none'`. Production CSP does not allow inline scripts or eval. `/api/health` returns `{"status":"ok"}` without contacting auth, the database, or the Python backend.
+
+For a local package smoke test, provide synthetic production-shaped values directly in the process environment and run:
+
+```sh
+AWS_LAMBDA_HTTP_ENDPOINT=127.0.0.1:3100 node lambda-package/index.js
+```
+
+Production auth requires HTTPS origins and Secure cookies. Do not weaken those settings to test sign-in over plain HTTP. The health response proves only that the HTTP server is running.
+
+Next.js optionally uses platform-specific SWC and Sharp binaries during builds/image optimization. SWC is not traced into this runtime. Because the app does not use `next/image`, the unused Sharp/libvips pipeline is explicitly excluded rather than shipping its Darwin arm64 binaries; adding Next image optimization later requires a Linux arm64 packaging review. The package audit rejects any remaining non-Linux-arm64 native artifacts. Neon Serverless, Drizzle, Better Auth, and the app's WebSocket path are JavaScript. Tailwind, Lightning CSS, Rollup, esbuild, Vite, and Vitest native tooling is development-only and excluded from the package.
+
 ## Checks
 
 ```sh
@@ -121,6 +159,6 @@ The preparation step copies `.next/static` and `public/` into the standalone out
 
 ## Later phases
 
-A pinned backend OpenAPI release will replace the current local payload types with generated TypeScript/Zod types and move the proxy to versioned endpoints. Real account provisioning, admin/write workflows, Sentry, AWS Web Functions/CloudFront, remote migrations, and deployment remain later phases.
+A pinned backend OpenAPI release will replace the current local payload types with generated TypeScript/Zod types and move the proxy to versioned endpoints. Real account provisioning, admin/write workflows, Sentry, CloudFront configuration, remote production migrations, and deployment remain later phases. Lambda packaging is implemented, but no AWS resources are managed by this phase.
 
 See `AGENTS.md`, `docs/plan.md`, and `plans/03-main-board.md` for implementation rules and task records.

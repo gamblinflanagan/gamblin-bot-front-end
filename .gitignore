@@ -1,5 +1,6 @@
 node_modules/
 .next/
+lambda-package/
 out/
 coverage/
 test-results/

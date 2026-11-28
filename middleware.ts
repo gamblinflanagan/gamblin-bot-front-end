@@ -1,16 +1,51 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+function pageSecurityHeaders(response: NextResponse, contentSecurityPolicy: string) {
+  response.headers.set("Content-Security-Policy", contentSecurityPolicy);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
 export function middleware(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const development = process.env.NODE_ENV === "development";
+  const contentSecurityPolicy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' ${development ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    "img-src 'self' blob: data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", contentSecurityPolicy);
+
   // Optimistic routing only: the protected layout performs authoritative validation.
   const hasSessionCookie =
     request.cookies.has("better-auth.session_token") || request.cookies.has("__Secure-better-auth.session_token");
-  if (!hasSessionCookie) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (request.nextUrl.pathname === "/" && !hasSessionCookie) {
+    return pageSecurityHeaders(NextResponse.redirect(new URL("/login", request.url)), contentSecurityPolicy);
   }
 
-  return NextResponse.next();
+  return pageSecurityHeaders(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    contentSecurityPolicy,
+  );
 }
 
 export const config = {
-  matcher: ["/"],
+  matcher: [
+    {
+      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
 };
