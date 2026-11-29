@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const packageDirectory = path.join(root, "lambda-package");
+const packageDirectory = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "lambda-package");
 const endpoint = "127.0.0.1:3100";
 const origin = `http://${endpoint}`;
 const requiredHeaders = {
@@ -65,7 +65,6 @@ async function waitForServer() {
       const response = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(1_000) });
       if (response.status === 200) return;
     } catch {
-      // Retry until the server is ready or the startup deadline expires.
     }
     await delay(100);
   }
@@ -84,6 +83,7 @@ async function stopServer() {
 
 try {
   await waitForServer();
+  let loginHtml = "";
 
   for (const route of ["/api/health", "/login", "/api/auth/get-session"]) {
     const response = await fetch(`${origin}${route}`, {
@@ -107,7 +107,22 @@ try {
     assert.ok(policy?.includes("default-src 'self'"), `${route} CSP default-src`);
     assert.ok(policy.includes("frame-ancestors 'none'"), `${route} CSP frame-ancestors`);
 
+    if (route === "/login") loginHtml = await response.text();
     console.log(`PASS ${route}: status ${response.status}; required security and cache headers matched`);
+  }
+
+  const stylesheet = /<link[^>]+href="(\/_next\/static\/[^"]+\.css)"/.exec(loginHtml)?.[1];
+  const script = /<script[^>]+src="(\/_next\/static\/[^"]+\.js)"/.exec(loginHtml)?.[1];
+  assert.ok(stylesheet, "Login page does not reference a static CSS asset");
+  assert.ok(script, "Login page does not reference a static JavaScript asset");
+
+  for (const [kind, asset] of [
+    ["CSS", stylesheet],
+    ["JavaScript", script],
+  ]) {
+    const response = await fetch(`${origin}${asset}`, { signal: AbortSignal.timeout(10_000) });
+    assert.equal(response.status, 200, `${kind} asset ${asset} status`);
+    console.log(`PASS static ${kind}: status ${response.status}; ${asset}`);
   }
 } finally {
   await stopServer();

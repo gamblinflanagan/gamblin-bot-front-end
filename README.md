@@ -103,7 +103,7 @@ Build the standalone application and assemble `lambda-package/` with:
 pnpm build:lambda
 ```
 
-The package contains the traced standalone ES-module server, minimal production dependencies, static assets, `public/` when present, and an `index.js` launcher with `@aws-sdk/client-ssm` bundled into it. Environment files, tests, `.neon`, and repository metadata are not packaged. The command prints the package size, rejects anything over AWS Lambda Web Functions' 512 MB unzipped revision limit, and rejects native binaries that are not built for Linux arm64.
+The package contains the standalone ES-module server, a flat self-contained production `node_modules`, static assets, `public/` when present, and an `index.js` launcher with `@aws-sdk/client-ssm` bundled into it. Production modules are installed in an isolated staging directory with pnpm's hoisted linker, `--frozen-lockfile`, `--ignore-scripts`, and no optional dependencies, preserving the exact lockfile versions without pnpm symlinks or a runtime `.pnpm` directory. Environment files, tests, `.neon`, repository metadata, and installation metadata are not packaged. The final self-check rejects every symlink, every hidden entry other than `.next/`, files skipped by the deploy tool, and native binaries not built for Linux arm64; it also requires `next` to resolve from the package root. The command prints the package size and rejects anything over AWS Lambda Web Functions' 512 MB unzipped revision limit.
 
 The launcher maps `AWS_LAMBDA_HTTP_ENDPOINT` to Next.js standalone's `HOSTNAME` and `PORT`, defaulting to `0.0.0.0:3000` only when the Lambda variable is absent. Supply non-secret environment values through the deployment runtime, never files in the package:
 
@@ -135,11 +135,11 @@ For a local package smoke test, provide synthetic production-shaped values direc
 AWS_LAMBDA_HTTP_ENDPOINT=127.0.0.1:3100 node lambda-package/index.js
 ```
 
-`pnpm test:lambda:headers` rebuilds the package, starts its actual `index.js` on port 3100 with synthetic environment values, and asserts the exact security and cache headers on `/api/health`, `/login`, and `/api/auth/get-session`. It does not read `.env.local`, contact SSM, or use real credentials, and it stops the child server after the test.
+`pnpm test:lambda:headers` rebuilds and audits the package, copies it to a temporary directory while applying the deploy tool's symlink/hidden-directory/file exclusions, and starts the copy's actual `index.js` on port 3100 with synthetic environment values. It asserts exact security and cache headers on `/api/health`, `/login`, and `/api/auth/get-session`, plus 200 responses for health, login, CSS, and JavaScript. It does not read `.env.local`, contact SSM, or use real credentials; it stops the child server and removes the temporary copy after the test. `make check` includes this deployment simulation.
 
 Production auth requires HTTPS origins and Secure cookies. Do not weaken those settings to test sign-in over plain HTTP. The health response proves only that the HTTP server is running.
 
-Next.js optionally uses platform-specific SWC and Sharp binaries during builds/image optimization. SWC is not traced into this runtime. Because the app does not use `next/image`, the unused Sharp/libvips pipeline is explicitly excluded rather than shipping its Darwin arm64 binaries; adding Next image optimization later requires a Linux arm64 packaging review. The package audit rejects any remaining non-Linux-arm64 native artifacts. Neon Serverless, Drizzle, Better Auth, and the app's WebSocket path are JavaScript. Tailwind, Lightning CSS, Rollup, esbuild, Vite, and Vitest native tooling is development-only and excluded from the package.
+Next.js optionally uses platform-specific SWC and Sharp binaries during builds/image optimization. Both are omitted from the runtime as optional dependencies. Because the app does not use `next/image`, the unused Sharp/libvips pipeline is excluded rather than shipping its Darwin arm64 binaries; adding Next image optimization later requires a Linux arm64 packaging review. The package audit rejects any remaining non-Linux-arm64 native artifacts. Neon Serverless, Drizzle, Better Auth, and the app's WebSocket path are JavaScript. Tailwind, Lightning CSS, Rollup, esbuild, Vite, and Vitest native tooling is development-only and excluded from the package.
 
 ## Checks
 
@@ -150,7 +150,7 @@ pnpm run check:versions   # actual resolved Next/React security floors
 pnpm test                 # Vitest unit/component tests
 pnpm exec playwright install chromium
 pnpm run test:e2e         # build, package standalone assets, run browser smoke tests
-pnpm test:lambda:headers  # build and test the actual Lambda package headers
+pnpm test:lambda:headers  # build, audit, and smoke-test a deploy-filtered copy
 make check                # complete check wrapper
 ```
 
