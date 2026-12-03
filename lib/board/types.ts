@@ -28,9 +28,7 @@ export interface Bet {
   stake: number;
   app: string | null;
   web: string | null;
-  slipIds: unknown;
   armed: boolean;
-  why: string | null;
   note: string | null;
   legs?: BetLeg[];
 }
@@ -86,14 +84,10 @@ export interface AddAll {
 
 export interface BoardData {
   ok: boolean;
-  role: string;
   live: boolean;
-  why: string | null;
   checkedAt: string;
-  now: string;
   title: string;
   partner: Partner;
-  partners?: Partner[];
   bets: Bet[];
   mine: Record<string, Placement>;
   addAll: AddAll | null;
@@ -101,12 +95,6 @@ export interface BoardData {
   split: boolean;
   alerts: string;
   alertsNote: string | null;
-  source: string;
-  lan: boolean;
-  phoneUrl: string | null;
-  phoneHost: string;
-  pin: string;
-  pulledAt: string;
 }
 
 export interface LeagueScope {
@@ -183,7 +171,6 @@ export type RefreshError =
 export interface StatusData {
   ok: boolean;
   initialized: boolean;
-  pulledAt: string | null;
   snapshotOrigin: "source" | "fallback" | "legacy" | null;
   lastAttemptAt: string | null;
   lastOutcome: RefreshOutcome | null;
@@ -192,5 +179,4 @@ export interface StatusData {
   interval: "minute" | "hour";
   intervalSeconds: number;
   nextAttemptAt: string | null;
-  now: string;
 }

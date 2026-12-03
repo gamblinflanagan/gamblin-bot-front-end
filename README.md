@@ -37,13 +37,13 @@ The browser calls same-origin Next.js endpoints, never Python directly:
 | `/api/status` | `/status` | Collection/freshness state with the board |
 | `/api/record` | `/record` | Loads when Record is selected, then polls every 60 seconds |
 
-The proxy permits anonymous requests only during Next.js development. Production proxy requests independently validate the session. Responses are not cached; backend requests time out after 10 seconds. The board retains its last good data during later request failures.
+The proxy permits anonymous requests only when `NODE_ENV` is exactly `development`. Production proxy requests independently validate the session, require `BACKEND_API_KEY`, and use an HTTPS `BACKEND_API_URL`; only localhost HTTP is allowed in development. Fixed backend paths are requested once with a 10-second timeout, explicit bearer/request-ID headers, and no forwarded client query, cookies, or headers. Zod recursively strips every non-allowlisted backend field before any response reaches the browser. Responses are private and not cached; backend failures return generic errors. The board retains its last good data during later request failures.
 
-The current Python payload includes private local-board settings and ledger data. Do not expose the Python server directly or deploy this unversioned local API as a public production service.
+The Python payload can still contain private local-board settings and ledger data. Do not expose the Python server directly or deploy this unversioned local API as a public production service; the Next.js proxy is the sanitizing boundary.
 
 ## Configuration
 
-`BACKEND_API_URL` is used by the server-only proxy and defaults to `http://127.0.0.1:8000`. Set it in `.env.local` only if the backend uses another address. `BACKEND_API_KEY` is optional for the current local API and can provide a bearer token to a future secured backend. Neither value is sent to the browser as configuration.
+`BACKEND_API_URL` is used by the server-only proxy and defaults to `http://127.0.0.1:8000` only in development. Set it in `.env.local` if the local backend uses another address. Production requires a valid HTTPS URL and a nonempty `BACKEND_API_KEY`, sent only as `Authorization: Bearer <key>` to the configured backend. Neither value is sent to the browser as configuration.
 
 For local Postgres development, select the Neon `dev` branch and pull only its Postgres settings:
 
@@ -116,12 +116,12 @@ The launcher maps `AWS_LAMBDA_HTTP_ENDPOINT` to Next.js standalone's `HOSTNAME` 
 | `BETTER_AUTH_SECRET` | Loaded from SSM | **Yes** | Auth signing secret. |
 | `BETTER_AUTH_URL` | Yes | No | Public HTTPS application origin used by Better Auth. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Yes | No | Comma-separated exact HTTPS origins. |
-| `BACKEND_API_URL` | Yes | No | Server-only backend origin; no Lambda localhost fallback. |
-| `BACKEND_API_KEY` | No | **Yes** | Optional bearer token loaded from SSM when configured. |
+| `BACKEND_API_URL` | Yes | No | Valid server-only HTTPS backend origin; no Lambda localhost fallback. |
+| `BACKEND_API_KEY` | Loaded from SSM | **Yes** | Required bearer key for the secured production backend. |
 | `HOSTNAME`, `PORT` | Set by launcher | No | Next.js listen settings derived from the Lambda endpoint. |
 | `NODE_ENV` | Set by launcher | No | Production mode by default. |
 
-When `SECRETS_PARAMETER_PREFIX` is set, the launcher uses the AWS SDK default credential chain to call recursive, decrypted `GetParametersByPath` until all pages are loaded. Only the final path segments `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BACKEND_API_KEY` are accepted; unexpected names are ignored with names-only warnings. Requests time out after five seconds and the client makes at most two attempts. Missing required secrets or SSM failures stop startup before Next.js loads, without printing parameter values. With no prefix, local startup and tests retain the previous environment-based behavior.
+When `SECRETS_PARAMETER_PREFIX` is set, the launcher uses the AWS SDK default credential chain to call recursive, decrypted `GetParametersByPath` until all pages are loaded. Only the final path segments `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BACKEND_API_KEY` are accepted; unexpected names are ignored with names-only warnings. All three are required. Requests time out after five seconds and the client makes at most two attempts. Missing required secrets or SSM failures stop startup before Next.js loads, without printing parameter values. With no prefix, local startup and tests retain the previous environment-based behavior, but production still requires all three values in the process environment.
 
 `DATABASE_URL_UNPOOLED` is also **secret**, but is used for local development and migrations rather than the production runtime. `SENTRY_DSN` remains reserved and unread. There are no `NEXT_PUBLIC_*` variables. In production the launcher reports missing required variables by name and exits before loading Next.js. Invalid or partial auth configuration remains unavailable, and protected pages continue to require an authoritative server-side session. Middleware and Better Auth both build authentication redirects from the configured `BETTER_AUTH_URL`; neither derives a public redirect from the Lambda Host header. Other application redirects remain relative.
 
@@ -135,7 +135,7 @@ For a local package smoke test, provide synthetic production-shaped values direc
 AWS_LAMBDA_HTTP_ENDPOINT=127.0.0.1:3100 node lambda-package/index.js
 ```
 
-`pnpm test:lambda:headers` rebuilds and audits the package, copies it to a temporary directory while applying the deploy tool's symlink/hidden-directory/file exclusions, and starts the copy's actual `index.js` on port 3100 with synthetic environment values. It asserts exact security and cache headers on `/api/health`, `/login`, and `/api/auth/get-session`, plus 200 responses for health, login, CSS, and JavaScript. It does not read `.env.local`, contact SSM, or use real credentials; it stops the child server and removes the temporary copy after the test. `make check` includes this deployment simulation.
+`pnpm test:lambda:headers` rebuilds and audits the package, copies it to a temporary directory while applying the deploy tool's symlink/hidden-directory/file exclusions, and starts the copy's actual `index.js` on port 3100 with synthetic environment values. It asserts exact security and cache headers on `/api/health`, `/login`, and `/api/auth/get-session`, plus 200 responses for health, login, CSS, and JavaScript. A temporary local HTTPS backend and synthetic signed Better Auth cookies verify authenticated `/api/data` sanitization at multiple depths, exact bearer/request-ID behavior, no forwarded query/cookies/client headers, anonymous 401 rejection, and POST 405 rejection without backend access. TLS verification stays enabled through a command-scoped test CA. The test does not read `.env.local`, contact SSM, use a database, or use real credentials; it stops both child servers and removes all temporary files after the test. `make check` includes this deployment simulation.
 
 Production auth requires HTTPS origins and Secure cookies. Do not weaken those settings to test sign-in over plain HTTP. The health response proves only that the HTTP server is running.
 

@@ -28,7 +28,7 @@ describe("Lambda runtime", () => {
 
   it("names every missing production variable without exposing values", () => {
     expect(() => runtime.assertRequiredProductionEnvironment({ NODE_ENV: "production" })).toThrow(
-      "DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, BETTER_AUTH_TRUSTED_ORIGINS, BACKEND_API_URL",
+      "DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, BETTER_AUTH_TRUSTED_ORIGINS, BACKEND_API_URL, BACKEND_API_KEY",
     );
   });
 
@@ -82,7 +82,10 @@ describe("SSM secret loader", () => {
           NextToken: "next-page",
         })
         .mockResolvedValueOnce({
-          Parameters: [{ Name: `${prefix}BETTER_AUTH_SECRET`, Value: "test-auth-secret" }],
+          Parameters: [
+            { Name: `${prefix}BETTER_AUTH_SECRET`, Value: "test-auth-secret" },
+            { Name: `${prefix}BACKEND_API_KEY`, Value: "test-backend-key" },
+          ],
         }),
     };
 
@@ -103,7 +106,22 @@ describe("SSM secret loader", () => {
     };
 
     await expect(runtime.loadParameterStoreSecrets(env, client)).rejects.toThrow(
-      "SSM Parameter Store did not provide required secrets: DATABASE_URL",
+      "SSM Parameter Store did not provide required secrets: DATABASE_URL, BACKEND_API_KEY",
+    );
+  });
+
+  it("fails startup when the backend key is the only missing SSM secret", async () => {
+    const client = {
+      send: vi.fn().mockResolvedValue({
+        Parameters: [
+          { Name: `${prefix}DATABASE_URL`, Value: "test-database" },
+          { Name: `${prefix}BETTER_AUTH_SECRET`, Value: "test-auth-secret" },
+        ],
+      }),
+    };
+
+    await expect(runtime.loadParameterStoreSecrets({ SECRETS_PARAMETER_PREFIX: prefix }, client)).rejects.toThrow(
+      "SSM Parameter Store did not provide required secrets: BACKEND_API_KEY",
     );
   });
 
@@ -122,6 +140,7 @@ describe("SSM secret loader", () => {
         Parameters: [
           { Name: `${prefix}DATABASE_URL`, Value: "test-database" },
           { Name: `${prefix}BETTER_AUTH_SECRET`, Value: "test-auth-secret" },
+          { Name: `${prefix}BACKEND_API_KEY`, Value: "test-backend-key" },
           { Name: `${prefix}UNEXPECTED`, Value: "do-not-load" },
         ],
       }),

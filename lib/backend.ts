@@ -1,47 +1,80 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { boardResponseSchema, recordResponseSchema, statusResponseSchema } from "@/lib/board/backend-schemas";
 import { getServerSession } from "@/lib/session";
 
-type BackendPath = "/data" | "/record" | "/status";
+const responseSchemas = {
+  "/data": boardResponseSchema,
+  "/record": recordResponseSchema,
+  "/status": statusResponseSchema,
+};
+type BackendPath = keyof typeof responseSchemas;
 
 function error(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
+function configuredBackendUrl(path: BackendPath, development: boolean): URL | null {
+  const configured = process.env.BACKEND_API_URL?.trim();
+  const base = configured || (development ? "http://127.0.0.1:8000" : "");
+  if (!base) return null;
+
+  try {
+    const url = new URL(base);
+    const localHttp =
+      development &&
+      url.protocol === "http:" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]");
+    if (url.protocol !== "https:" && !localHttp) return null;
+    if (url.username || url.password || url.search || url.hash) return null;
+
+    url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
 export async function proxyBackendRequest(path: BackendPath) {
-  if (process.env.NODE_ENV !== "development" && !(await getServerSession())) {
+  const development = process.env.NODE_ENV === "development";
+  if (!development && !(await getServerSession())) {
     return error("Authentication required.", 401);
   }
 
-  const base = (process.env.BACKEND_API_URL?.trim() || "http://127.0.0.1:8000").replace(/\/+$/, "");
-  let url: URL;
-  try {
-    url = new URL(`${base}${path}`);
-    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Unsupported protocol");
-  } catch {
+  const schema = responseSchemas[path];
+  if (!schema) return error("Backend request failed.", 502);
+
+  const url = configuredBackendUrl(path, development);
+  const apiKey = process.env.BACKEND_API_KEY?.trim();
+  if (!url || (!development && !apiKey)) {
     return error("Backend is not configured correctly.", 502);
   }
 
-  const apiKey = process.env.BACKEND_API_KEY?.trim();
   try {
     const response = await fetch(url, {
       method: "GET",
       headers: {
-        Accept: "application/json",
         ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+        "X-Request-ID": randomUUID(),
       },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) return error("Backend request failed.", 502);
 
+    let data: unknown;
     try {
-      const data: unknown = await response.json();
-      return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
+      data = await response.json();
     } catch {
-      return error("Backend returned invalid JSON.", 502);
+      return error("Backend returned invalid data.", 502);
     }
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) return error("Backend returned invalid data.", 502);
+
+    return NextResponse.json(parsed.data, { headers: { "Cache-Control": "private, no-store" } });
   } catch (cause) {
     if (cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError")) {
       return error("Backend request timed out.", 504);

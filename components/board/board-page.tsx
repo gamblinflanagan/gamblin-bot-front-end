@@ -71,7 +71,7 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
   const parlays = todo.filter((bet) => bet.kind === "parlay");
   const pending = placements.filter(([, placement]) => placement.status === "placed" && !placement.result).length;
   const anyFootballOrSoccer = singles.some((bet) => bet.league === "nfl" || bet.league === "fifa");
-  const waitingForCollection = status?.initialized === false || !data.pulledAt;
+  const waitingForCollection = status?.initialized === false;
 
   useEffect(() => {
     document.title = data.title || "Picks board";
@@ -146,21 +146,13 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
             {data.live ? (
               <>Live · checked {time(data.checkedAt)}{settled > 0 && <> · today {signed(today.pnl)} ({today.w}-{today.l})</>}{today.open > 0 && <>{settled > 0 ? ", " : " · "}today {today.open} open</>}</>
             ) : multi ? (
-              <>Basketball paused: {data.why || "board not live"}. Don’t place basketball bets until this says Live. {hasFootball && hasSoccer ? "Football and soccer" : hasFootball ? "Football" : "Soccer"} bets are checked on their own.</>
+              <>Basketball paused: board not live. Don’t place basketball bets until this says Live. {hasFootball && hasSoccer ? "Football and soccer" : hasFootball ? "Football" : "Soccer"} bets are checked on their own.</>
             ) : (
-              <>Paused: {data.why || "board not live"}. Don’t place bets until this says Live.</>
+              <>Paused: board not live. Don’t place bets until this says Live.</>
             )}
           </span>
         </div>
         <FreshnessBanner data={data} status={status} error={error} lastSuccessAt={lastSuccessAt} />
-        {data.role === "admin" && data.partners && (
-          <div className="mt-2 px-1 text-[13px] text-board-muted">
-            Viewing as Matt:{" "}
-            <select className={cn("mt-[3px] w-auto cursor-pointer rounded-[10px] border border-board-line bg-board-card px-[10px] py-[6px] font-[inherit] text-board-ink transition-colors hover:bg-board-hover", boardClasses.focusRing)} value={partner.id} onChange={(event) => { window.location.search = `?p=${encodeURIComponent(event.target.value)}`; }}>
-              {data.partners.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-            </select>
-          </div>
-        )}
         <nav className="mt-3 flex gap-1 rounded-full bg-board-chip p-1">
           <button type="button" className={cn(tabClass, tab === "bets" && tabActive)} onClick={() => selectTab("bets")}>To place<span className={cn(badgeClass, tab === "bets" && badgeActive)}>{todo.length}</span></button>
           <button type="button" className={cn(tabClass, tab === "placed" && tabActive)} onClick={() => selectTab("placed")}>Placed<span className={cn(badgeClass, tab === "placed" && badgeActive)}>{pending}</span></button>
@@ -207,7 +199,7 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
           {placements.length ? (
             <>
               <Card className={cn(boardClasses.card, "py-1 sm:py-2")}>{placements.map(([key, placement]) => <PlacedItem key={key} placement={placement} />)}</Card>
-              <p className={boardClasses.note}>{data.role === "admin" ? "Viewing as Matt: Undo changes this record." : "Recorded bets are final here. Grade results or fix anything in admin."}</p>
+              <p className={boardClasses.note}>Recorded bets are final here. Grade results or fix anything in admin.</p>
             </>
           ) : (
             <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Nothing placed yet</b>Bets you mark placed in the last day and a half show here with their results.</div>

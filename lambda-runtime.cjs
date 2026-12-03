@@ -7,9 +7,10 @@ const requiredProductionVariables = [
   "BETTER_AUTH_URL",
   "BETTER_AUTH_TRUSTED_ORIGINS",
   "BACKEND_API_URL",
+  "BACKEND_API_KEY",
 ];
-const requiredSsmSecrets = ["DATABASE_URL", "BETTER_AUTH_SECRET"];
-const allowedSsmSecrets = new Set([...requiredSsmSecrets, "BACKEND_API_KEY"]);
+const requiredSsmSecrets = ["DATABASE_URL", "BETTER_AUTH_SECRET", "BACKEND_API_KEY"];
+const allowedSsmSecrets = new Set(requiredSsmSecrets);
 
 function parseHttpEndpoint(value = "0.0.0.0:3000") {
   let host;

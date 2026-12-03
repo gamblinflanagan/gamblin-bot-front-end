@@ -91,7 +91,7 @@ export function BetCard({ bet, data, scale }: BetCardProps) {
         <span className="font-semibold tabular-nums">{american(bet.price)}</span>
         <span className="text-[17px] font-bold tabular-nums"><Stake bet={bet} scale={scale} /></span>
       </div>
-      {!placeable && <div className={cn("mt-3", boardClasses.notice)}>Not placeable right now: {bet.why || data.why || "board not live"}</div>}
+      {!placeable && <div className={cn("mt-3", boardClasses.notice)}>Not placeable right now: board not live</div>}
       {bet.note && <div className={cn("mt-3", boardClasses.notice)}>{bet.note}</div>}
       <SportsbookLinks bet={bet} placeable={placeable} />
       <DisabledActions />
@@ -127,7 +127,7 @@ export function ParlayCard({ bet, data, scale }: BetCardProps) {
         <span className="font-semibold tabular-nums">{american(bet.price)}</span>
         <span className="text-[17px] font-bold tabular-nums"><Stake bet={bet} scale={scale} /></span>
       </div>
-      {!placeable && <div className={cn("mt-3", boardClasses.notice)}>Not placeable right now: {bet.why || data.why || "board not live"}</div>}
+      {!placeable && <div className={cn("mt-3", boardClasses.notice)}>Not placeable right now: board not live</div>}
       <div className={boardClasses.hint}>
         The button loads all {legs.length} legs. In the {book} slip put <b>{usd(stake)} on the Parlay line</b> (not on the straight bets), check every leg is there, and check the parlay odds are about <b>{american(bet.price)}</b>.
       </div>

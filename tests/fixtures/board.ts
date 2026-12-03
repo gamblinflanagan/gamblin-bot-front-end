@@ -4,11 +4,8 @@ export const bucket: SummaryBucket = { n: 1, w: 1, l: 0, p: 0, open: 0, openUsd:
 
 export const board: BoardData = {
   ok: true,
-  role: "partner",
   live: true,
-  why: null,
   checkedAt: "2026-11-10T12:00:00.000Z",
-  now: "2026-11-10T12:00:00.000Z",
   title: "Roy’s picks board",
   partner: { id: "roy", name: "Roy", bankroll: 1000, cap: 100, nflBankroll: 0, fifaBankroll: 0, state: "nj" },
   bets: [
@@ -29,9 +26,7 @@ export const board: BoardData = {
       stake: 100,
       app: "https://example.com/app",
       web: "https://example.com/web",
-      slipIds: null,
       armed: true,
-      why: null,
       note: null,
     },
     {
@@ -51,9 +46,7 @@ export const board: BoardData = {
       stake: 20,
       app: "https://example.com/parlay-app",
       web: "https://example.com/parlay-web",
-      slipIds: null,
       armed: true,
-      why: null,
       note: null,
       legs: [
         { side: "ALPHA -2.5", price: -110, ga: "ALPHA", gb: "BETA", market: "Spread", start: "2026-11-10T13:00:00.000Z" },
@@ -88,27 +81,19 @@ export const board: BoardData = {
   split: false,
   alerts: "test-topic",
   alertsNote: null,
-  source: "test",
-  lan: false,
-  phoneUrl: null,
-  phoneHost: "",
-  pin: "",
-  pulledAt: "2026-11-10T11:59:00.000Z",
 };
 
 export const status: StatusData = {
   ok: true,
   initialized: true,
-  pulledAt: board.pulledAt,
   snapshotOrigin: "source",
-  lastAttemptAt: board.pulledAt,
+  lastAttemptAt: board.checkedAt,
   lastOutcome: "source",
   lastError: null,
   consecutiveFailures: 0,
   interval: "minute",
   intervalSeconds: 60,
   nextAttemptAt: "2026-11-10T12:01:00.000Z",
-  now: board.now,
 };
 
 const scope = { placed: bucket, byLeague: {} };
