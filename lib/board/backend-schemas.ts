@@ -2,8 +2,10 @@ import { z } from "zod";
 
 const league = z.enum(["nba", "nfl", "fifa"]);
 const betKind = z.enum(["single", "parlay"]);
-const betResult = z.enum(["win", "loss", "push"]).nullable();
-const line = z.union([z.number(), z.string()]).nullable();
+const nullableString = z.string().nullish().transform((value) => value ?? null);
+const nullableNumber = z.number().nullish().transform((value) => value ?? null);
+const betResult = z.enum(["win", "loss", "push"]).nullish().transform((value) => value ?? null);
+const line = z.union([z.number(), z.string()]).nullish().transform((value) => value ?? null);
 
 const summaryBucket = z.object({
   n: z.number(),
@@ -14,7 +16,7 @@ const summaryBucket = z.object({
   openUsd: z.number(),
   staked: z.number(),
   pnl: z.number(),
-  roi: z.number().nullable(),
+  roi: nullableNumber,
 }).strip();
 
 const placement = z.object({
@@ -33,8 +35,8 @@ const placement = z.object({
   line,
   at: z.string(),
   result: betResult,
-  score: z.string().nullable(),
-  pnl: z.number().nullable(),
+  score: nullableString,
+  pnl: nullableNumber,
   locked: z.boolean(),
 }).strip();
 
@@ -54,22 +56,30 @@ const bet = z.object({
   kind: betKind,
   league,
   book: z.string(),
-  eventId: z.string().nullable(),
+  eventId: nullableString,
   start: z.string(),
   ga: z.string(),
   gb: z.string(),
-  fdName: z.string().nullable(),
+  fdName: nullableString,
   market: z.string(),
   side: z.string(),
   line,
   price: z.number(),
   stake: z.number(),
-  app: z.string().nullable(),
-  web: z.string().nullable(),
+  app: nullableString,
+  web: nullableString,
+  slipIds: z.array(z.string()).optional(),
   armed: z.boolean(),
-  note: z.string().nullable(),
+  why: z.string().nullish(),
+  note: nullableString,
   legs: z.array(betLeg).optional(),
 }).strip();
+
+const addAll = z.object({
+  n: z.number(),
+  app: z.string(),
+  web: z.string(),
+}).strip().nullish().transform((value) => value ?? null);
 
 export const boardResponseSchema = z.object({
   ok: z.boolean(),
@@ -89,13 +99,9 @@ export const boardResponseSchema = z.object({
   today: summaryBucket,
   split: z.boolean(),
   live: z.boolean(),
-  addAll: z.object({
-    n: z.number(),
-    app: z.string(),
-    web: z.string(),
-  }).strip().nullable(),
+  addAll,
   alerts: z.string(),
-  alertsNote: z.string().nullable(),
+  alertsNote: nullableString,
 }).strip();
 
 const scope = z.object({
@@ -116,28 +122,28 @@ const recordSummary = z.object({
 }).strip();
 
 const offered = z.object({
-  side: z.string().nullable(),
-  price: z.number().nullable(),
-  stake: z.number().nullable(),
-  at: z.string().nullable(),
+  side: nullableString,
+  price: nullableNumber,
+  stake: nullableNumber,
+  at: nullableString,
 }).strip();
 
 const recordRow = z.object({
   key: z.string(),
-  start: z.string().nullable(),
-  eventId: z.string().nullable(),
-  kind: betKind.nullable(),
-  match: z.string().nullable(),
-  market: z.string().nullable(),
-  book: z.string().nullable(),
-  league: league.nullable(),
+  start: nullableString,
+  eventId: nullableString,
+  kind: betKind.nullish().transform((value) => value ?? null),
+  match: nullableString,
+  market: nullableString,
+  book: nullableString,
+  league: league.nullish().transform((value) => value ?? null),
   status: z.enum(["placed", "skipped", "missed", "open"]),
   offered,
-  placed: ledgerPlacement.nullable(),
-  skipped: ledgerPlacement.nullable(),
+  placed: ledgerPlacement.nullish().transform((value) => value ?? null),
+  skipped: ledgerPlacement.nullish().transform((value) => value ?? null),
   result: betResult,
-  score: z.string().nullable(),
-  pnl: z.number().nullable(),
+  score: nullableString,
+  pnl: nullableNumber,
   late: z.boolean(),
 }).strip();
 
@@ -151,9 +157,9 @@ export const recordResponseSchema = z.object({
 export const statusResponseSchema = z.object({
   ok: z.boolean(),
   initialized: z.boolean(),
-  snapshotOrigin: z.enum(["source", "fallback", "legacy"]).nullable(),
-  lastAttemptAt: z.string().nullable(),
-  lastOutcome: z.enum(["source", "source-empty", "fallback", "failed"]).nullable(),
+  snapshotOrigin: z.enum(["source", "fallback", "legacy"]).nullish().transform((value) => value ?? null),
+  lastAttemptAt: nullableString,
+  lastOutcome: z.enum(["source", "source-empty", "fallback", "failed"]).nullish().transform((value) => value ?? null),
   lastError: z.enum([
     "no-source",
     "source-unreachable",
@@ -163,9 +169,9 @@ export const statusResponseSchema = z.object({
     "fallback-error",
     "fallback-malformed",
     "internal-error",
-  ]).nullable(),
+  ]).nullish().transform((value) => value ?? null),
   consecutiveFailures: z.number(),
   interval: z.enum(["minute", "hour"]),
   intervalSeconds: z.number(),
-  nextAttemptAt: z.string().nullable(),
+  nextAttemptAt: nullableString,
 }).strip();

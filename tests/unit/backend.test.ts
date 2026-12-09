@@ -7,7 +7,7 @@ import { getServerSession } from "@/lib/session";
 vi.mock("@/lib/session", () => ({ getServerSession: vi.fn() }));
 
 const apiKey = "synthetic-backend-key";
-const markerNames = ["pin", "source", "phoneUrl", "phoneHost", "lan", "role", "why", "now", "pulledAt", "slipIds", "unknown", "nestedUnknown"];
+const markerNames = ["pin", "source", "phoneUrl", "phoneHost", "lan", "role", "now", "pulledAt", "unknown", "nestedUnknown"];
 
 function markers(scope: string) {
   return Object.fromEntries(markerNames.map((name) => [name, `private-${scope}-${name}-marker`]));
@@ -252,6 +252,7 @@ describe("Python backend proxy", () => {
   });
 
   it("maps malformed JSON and schema failures to generic 502 responses", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response("{malformed", { status: 200, headers: { "Content-Type": "application/json" } }))
       .mockResolvedValueOnce(Response.json({ ok: true, private: "schema-error-marker" }));
@@ -266,6 +267,21 @@ describe("Python backend proxy", () => {
     expectPrivateNoStore(malformed);
     expectPrivateNoStore(invalid);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const logged = errorSpy.mock.calls[0];
+    expect(logged?.[0]).toBe("Backend response schema validation failed.");
+    expect(logged?.[1]).toMatchObject({ backend: "/status" });
+    const details = logged?.[1] as { issues: Array<Record<string, unknown>> };
+    expect(details.issues).toEqual(expect.arrayContaining([
+      { path: ["initialized"], code: "invalid_type" },
+    ]));
+    for (const issue of details.issues) {
+      expect(issue).toEqual({ path: expect.any(Array), code: expect.any(String) });
+    }
+    const logText = JSON.stringify(errorSpy.mock.calls);
+    expect(logText).not.toContain("schema-error-marker");
+    expect(logText).not.toContain(apiKey);
   });
 
   it("maps connection failures to a generic 502 without exposing exception details", async () => {

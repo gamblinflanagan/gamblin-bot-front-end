@@ -21,7 +21,7 @@ const requiredHeaders = {
   "referrer-policy": "strict-origin-when-cross-origin",
   "cache-control": "private, no-store",
 };
-const forbiddenFields = ["pin", "source", "phoneUrl", "phoneHost", "lan", "role", "why", "now", "pulledAt", "slipIds", "unknown", "nestedUnknown"];
+const forbiddenFields = ["pin", "source", "phoneUrl", "phoneHost", "lan", "role", "now", "pulledAt", "unknown", "nestedUnknown"];
 
 if (!existsSync(path.join(packageDirectory, "index.js"))) {
   throw new Error("Lambda package is missing. Run pnpm test:lambda:headers to build and test it.");

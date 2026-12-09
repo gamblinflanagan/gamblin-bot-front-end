@@ -72,7 +72,13 @@ export async function proxyBackendRequest(path: BackendPath) {
       return error("Backend returned invalid data.", 502);
     }
     const parsed = schema.safeParse(data);
-    if (!parsed.success) return error("Backend returned invalid data.", 502);
+    if (!parsed.success) {
+      console.error("Backend response schema validation failed.", {
+        backend: path,
+        issues: parsed.error.issues.map((issue) => ({ path: issue.path, code: issue.code })),
+      });
+      return error("Backend returned invalid data.", 502);
+    }
 
     return NextResponse.json(parsed.data, { headers: { "Cache-Control": "private, no-store" } });
   } catch (cause) {
