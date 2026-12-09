@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { boardResponseSchema, recordResponseSchema, statusResponseSchema } from "@/lib/board/backend-schemas";
+import { formatBackendIssues } from "@/lib/backend-issues";
 import { getServerSession } from "@/lib/session";
 
 const responseSchemas = {
@@ -73,10 +74,7 @@ export async function proxyBackendRequest(path: BackendPath) {
     }
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
-      console.error("Backend response schema validation failed.", {
-        backend: path,
-        issues: parsed.error.issues.map((issue) => ({ path: issue.path, code: issue.code })),
-      });
+      for (const line of formatBackendIssues(parsed.error.issues)) console.error(line);
       return error("Backend returned invalid data.", 502);
     }
 

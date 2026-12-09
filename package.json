@@ -23,7 +23,8 @@
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "users": "tsx --conditions=react-server scripts/users.ts",
-    "test:auth:dev": "tsx --conditions=react-server scripts/test-auth-dev.ts"
+    "test:auth:dev": "tsx --conditions=react-server scripts/test-auth-dev.ts",
+    "check:shape": "tsx scripts/check-backend-shape.ts"
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "3.1175.0",
