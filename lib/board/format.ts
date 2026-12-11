@@ -12,7 +12,8 @@ export const EMPTY_BUCKET: SummaryBucket = {
   roi: null,
 };
 
-export function american(price: number): string {
+export function american(price: number | null | undefined): string {
+  if (price == null) return "?";
   const value = Number(price);
   if (!Number.isFinite(value)) return "?";
   return value > 0 ? `+${value}` : String(value);
@@ -31,21 +32,24 @@ export function signed(value: number): string {
   return `${amount > 0 ? "+" : ""}${usd(amount, true)}`;
 }
 
-export function time(iso: string): string {
+export function time(iso: string | null | undefined): string {
+  if (!iso) return "?";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "?";
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-export function minutesUntil(iso: string): number {
-  return Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+export function minutesUntil(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+  return Number.isFinite(minutes) ? minutes : null;
 }
 
 export function totalBankroll(partner: Partner): number {
   return Number(partner.bankroll || 0) + Number(partner.fifaBankroll || 0) + Number(partner.nflBankroll || 0);
 }
 
-export function leagueShare(league: string, partner: Partner): number {
+export function leagueShare(league: string | null | undefined, partner: Partner): number {
   const total = totalBankroll(partner);
   if (total <= 0) return 0;
   if (league === "fifa") return Number(partner.fifaBankroll || 0) / total;
@@ -53,13 +57,13 @@ export function leagueShare(league: string, partner: Partner): number {
   return Number(partner.bankroll || 0) / total;
 }
 
-export function stakeScale(league: string, partner: Partner, bankroll: string): number {
+export function stakeScale(league: string | null | undefined, partner: Partner, bankroll: string): number {
   const total = totalBankroll(partner);
   const mine = Number(bankroll);
   if (!total || !mine || mine <= 0) return 1;
   return (mine / total) * leagueShare(league, partner);
 }
 
-export function scaledStake(stake: number, factor: number): number {
+export function scaledStake(stake: number | null | undefined, factor: number): number {
   return Math.round((Number(stake) || 0) * factor * 100) / 100;
 }

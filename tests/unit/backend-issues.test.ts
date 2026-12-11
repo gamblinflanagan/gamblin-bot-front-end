@@ -8,25 +8,25 @@ describe("formatBackendIssues", () => {
   it("formats a nested array mismatch without including its value", () => {
     const result = boardResponseSchema.safeParse({
       ...board,
-      bets: [{ ...board.bets[0]!, slipIds: [42] }],
+      bets: [{ ...board.bets[0]!, legs: [42] }],
     });
 
     expect(result.success).toBe(false);
     if (!result.success) {
       const lines = formatBackendIssues(result.error.issues);
-      expect(lines).toEqual(["bets[].slipIds[]: invalid_type (expected string, received number)"]);
+      expect(lines).toEqual(["bets[].legs[]: invalid_type (expected object, received number)"]);
       expect(lines.join("\n")).not.toContain("42");
     }
   });
 
   it("deduplicates identical normalized paths and prints their count", () => {
-    const bet = { ...board.bets[0]!, slipIds: [42] };
+    const bet = { ...board.bets[0]!, legs: [42] };
     const result = boardResponseSchema.safeParse({ ...board, bets: [bet, bet] });
 
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(formatBackendIssues(result.error.issues)).toEqual([
-        "bets[].slipIds[]: invalid_type (expected string, received number) x2",
+        "bets[].legs[]: invalid_type (expected object, received number) x2",
       ]);
     }
   });

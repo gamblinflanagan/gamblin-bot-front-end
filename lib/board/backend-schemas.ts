@@ -43,42 +43,42 @@ const placement = z.object({
 const ledgerPlacement = placement.extend({ locked: z.boolean().optional() }).strip();
 
 const betLeg = z.object({
-  side: z.string(),
-  price: z.number(),
-  ga: z.string(),
-  gb: z.string(),
-  market: z.string(),
-  start: z.string(),
+  side: nullableString,
+  price: nullableNumber,
+  ga: nullableString,
+  gb: nullableString,
+  market: nullableString,
+  start: nullableString,
 }).strip();
 
 const bet = z.object({
   key: z.string(),
-  kind: betKind,
-  league,
-  book: z.string(),
+  kind: betKind.nullish().transform((value) => value ?? null),
+  league: league.nullish().transform((value) => value ?? null),
+  book: nullableString,
   eventId: nullableString,
-  start: z.string(),
-  ga: z.string(),
-  gb: z.string(),
+  start: nullableString,
+  ga: nullableString,
+  gb: nullableString,
   fdName: nullableString,
-  market: z.string(),
-  side: z.string(),
+  market: nullableString,
+  side: nullableString,
   line,
-  price: z.number(),
-  stake: z.number(),
+  price: nullableNumber,
+  stake: nullableNumber,
   app: nullableString,
   web: nullableString,
-  slipIds: z.array(z.string()).optional(),
+  slipIds: z.array(z.union([z.number(), z.string()])).nullish(),
   armed: z.boolean(),
   why: z.string().nullish(),
   note: nullableString,
-  legs: z.array(betLeg).optional(),
+  legs: z.array(betLeg).nullish(),
 }).strip();
 
 const addAll = z.object({
   n: z.number(),
   app: z.string(),
-  web: z.string(),
+  web: nullableString,
 }).strip().nullish().transform((value) => value ?? null);
 
 export const boardResponseSchema = z.object({

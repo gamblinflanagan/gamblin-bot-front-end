@@ -1,0 +1,115 @@
+{
+  "ok": true,
+  "bets": [
+    {
+      "key": "invented-parlay-null-matchup",
+      "kind": "parlay",
+      "league": "nba",
+      "book": "fanduel",
+      "eventId": null,
+      "start": "2026-12-11T13:00:00.000Z",
+      "ga": null,
+      "gb": null,
+      "fdName": null,
+      "market": "2-leg parlay",
+      "side": null,
+      "line": null,
+      "price": 250,
+      "stake": 20,
+      "app": null,
+      "web": null,
+      "slipIds": [101, 202],
+      "armed": true,
+      "why": null,
+      "note": null,
+      "legs": [
+        {
+          "side": null,
+          "price": -110,
+          "ga": null,
+          "gb": null,
+          "market": "Spread",
+          "start": "2026-12-11T13:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "key": "invented-null-slip-ids",
+      "kind": "single",
+      "league": "nba",
+      "book": "fanduel",
+      "eventId": "invented-event-2",
+      "start": "2026-12-11T14:00:00.000Z",
+      "ga": "ALPHA",
+      "gb": "BETA",
+      "fdName": "Alpha at Beta",
+      "market": "Spread",
+      "side": "ALPHA -2.5",
+      "line": -2.5,
+      "price": -110,
+      "stake": 25,
+      "app": null,
+      "web": null,
+      "slipIds": null,
+      "armed": true,
+      "note": null
+    },
+    {
+      "key": "invented-omitted-slip-ids-and-fields",
+      "armed": true
+    },
+    {
+      "key": "invented-string-slip-ids",
+      "kind": "single",
+      "league": "nba",
+      "book": "fanduel",
+      "eventId": "invented-event-4",
+      "start": "2026-12-11T15:00:00.000Z",
+      "ga": "GAMMA",
+      "gb": "DELTA",
+      "fdName": "Gamma at Delta",
+      "market": "Total",
+      "side": "Over 200",
+      "line": 200,
+      "price": -105,
+      "stake": 30,
+      "app": null,
+      "web": null,
+      "slipIds": ["invented-slip-a", "invented-slip-b"],
+      "armed": true,
+      "note": null
+    }
+  ],
+  "mine": {},
+  "partner": {
+    "id": "invented",
+    "name": "Invented",
+    "bankroll": 1000,
+    "cap": 100,
+    "nflBankroll": 0,
+    "fifaBankroll": 0,
+    "state": "nj"
+  },
+  "title": "Invented shape board",
+  "checkedAt": "2026-12-11T12:00:00.000Z",
+  "today": {
+    "n": 0,
+    "w": 0,
+    "l": 0,
+    "p": 0,
+    "open": 0,
+    "openUsd": 0,
+    "staked": 0,
+    "pnl": 0,
+    "roi": null
+  },
+  "split": false,
+  "live": true,
+  "addAll": {
+    "n": 3,
+    "app": "https://example.test/add-all",
+    "web": null
+  },
+  "alerts": "invented-topic",
+  "alertsNote": null
+}

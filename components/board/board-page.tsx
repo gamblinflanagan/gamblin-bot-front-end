@@ -176,7 +176,7 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
           {data.addAll && data.live && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <Button asChild className={cn(boardClasses.smallButton, boardClasses.fdButton)}><a href={data.addAll.app} target="_blank" rel="noopener noreferrer">Add all {data.addAll.n} (app)</a></Button>
-              <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>
+              {data.addAll.web && <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>}
               <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
             </div>
           )}

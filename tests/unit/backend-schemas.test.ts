@@ -1,12 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { boardResponseSchema, recordResponseSchema, statusResponseSchema } from "@/lib/board/backend-schemas";
 import { board, record, status } from "@/tests/fixtures/board";
+import shapeBoard from "../fixtures/backend-shape-data.json";
 
 function omit(value: object, ...keys: string[]) {
   return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
 }
 
 describe("boardResponseSchema", () => {
+  it("accepts real-shape slipIds variants and nullable upstream bet and leg fields", () => {
+    const parsed = boardResponseSchema.parse(shapeBoard);
+
+    expect(parsed.bets[0]).toMatchObject({ ga: null, gb: null, slipIds: [101, 202] });
+    expect(parsed.bets[0]?.legs?.[0]).toMatchObject({ side: null, ga: null, gb: null });
+    expect(parsed.bets[1]?.slipIds).toBeNull();
+    expect(parsed.bets[2]).toMatchObject({
+      kind: null,
+      league: null,
+      book: null,
+      start: null,
+      ga: null,
+      gb: null,
+      market: null,
+      side: null,
+      price: null,
+      stake: null,
+    });
+    expect("slipIds" in parsed.bets[2]!).toBe(false);
+    expect(parsed.bets[3]?.slipIds).toEqual(["invented-slip-a", "invented-slip-b"]);
+    expect(parsed.addAll?.web).toBeNull();
+  });
   it("accepts a sanitized board with null and textual notes, null summaries, and an empty ledger", () => {
     const parsed = boardResponseSchema.parse({
       ...board,
@@ -58,13 +81,13 @@ describe("boardResponseSchema", () => {
     expect(parsed.bets[0]).toMatchObject({ why: "Invented explanation", slipIds: ["invented-slip-1", "invented-slip-2"] });
   });
 
-  it("still rejects a bet missing required price", () => {
-    const parsed = boardResponseSchema.safeParse({ ...board, bets: [omit(board.bets[0]!, "price")] });
+  it("still rejects a bet missing its backend-guaranteed key", () => {
+    const parsed = boardResponseSchema.safeParse({ ...board, bets: [omit(board.bets[0]!, "key")] });
 
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
       expect(parsed.error.issues).toEqual(expect.arrayContaining([
-        expect.objectContaining({ path: ["bets", 0, "price"], code: "invalid_type" }),
+        expect.objectContaining({ path: ["bets", 0, "key"], code: "invalid_type" }),
       ]));
     }
   });

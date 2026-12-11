@@ -13,6 +13,10 @@ interface BetCardProps {
 
 const actionTitle = "Read-only API — writes are not available yet.";
 
+function matchup(ga: string | null, gb: string | null): string {
+  return ga && gb ? `${ga} v ${gb}` : "Matchup unavailable";
+}
+
 function BookTag({ bet, split }: { bet: Bet; split: boolean }) {
   const mgm = bet.book === "betmgm";
   return (
@@ -25,6 +29,7 @@ function BookTag({ bet, split }: { bet: Bet; split: boolean }) {
 }
 
 function Stake({ bet, scale }: { bet: Bet; scale: number }) {
+  if (bet.stake == null) return <>?</>;
   const real = Number(bet.stake) || 0;
   const scaled = scaledStake(real, scale);
   if (scaled === real) return <>{usd(real)}</>;
@@ -80,14 +85,14 @@ export function BetCard({ bet, data, scale }: BetCardProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] text-board-muted">
         <span>
           <b className="font-semibold text-board-ink">{time(bet.start)}</b> ·{" "}
-          {minutes <= 0 ? <span className="font-semibold text-board-warn">{starting} now</span> : <span className={cn(minutes <= 5 && "font-semibold text-board-warn")}>{go} in {minutes} min</span>}
+          {minutes === null ? <span>start time unavailable</span> : minutes <= 0 ? <span className="font-semibold text-board-warn">{starting} now</span> : <span className={cn(minutes <= 5 && "font-semibold text-board-warn")}>{go} in {minutes} min</span>}
         </span>
-        <span className="inline-flex items-center">{bet.market}<BookTag bet={bet} split={data.split} /></span>
+        <span className="inline-flex items-center">{bet.market || "Market unavailable"}<BookTag bet={bet} split={data.split} /></span>
       </div>
-      <div className="mt-2 text-[18px]/[1.2] font-bold tracking-[-0.015em]">{bet.ga}<i className="mx-[3px] text-[14px] not-italic font-medium text-board-muted">v</i>{bet.gb}</div>
+      <div className="mt-2 text-[18px]/[1.2] font-bold tracking-[-0.015em]">{matchup(bet.ga, bet.gb)}</div>
       {bet.fdName && <div className="mt-1 text-[12.5px] text-board-muted">{bet.fdName}</div>}
       <div className="mt-4 flex items-center gap-3 rounded-[14px] bg-board-soft px-4 py-3">
-        <span className="flex-1 text-[16.5px] font-bold">{bet.side}</span>
+        <span className="flex-1 text-[16.5px] font-bold">{bet.side || "Selection unavailable"}</span>
         <span className="font-semibold tabular-nums">{american(bet.price)}</span>
         <span className="text-[17px] font-bold tabular-nums"><Stake bet={bet} scale={scale} /></span>
       </div>
@@ -106,19 +111,19 @@ export function ParlayCard({ bet, data, scale }: BetCardProps) {
   const book = mgm ? "BetMGM" : "FanDuel";
   const soccer = bet.league === "fifa";
   const placeable = bet.armed && (soccer || data.live);
-  const stake = scaledStake(bet.stake, scale);
+  const stake = bet.stake == null ? null : scaledStake(bet.stake, scale);
 
   return (
     <Card className={cn(boardClasses.card, !placeable && "opacity-92")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] text-board-muted">
-        <span><b className="font-semibold text-board-ink">{time(bet.start)}</b> · {minutes <= 0 ? <span className="font-semibold text-board-warn">closing now</span> : <span className={cn(minutes <= 5 && "font-semibold text-board-warn")}>closes in {minutes} min</span>}</span>
+        <span><b className="font-semibold text-board-ink">{time(bet.start)}</b> · {minutes === null ? <span>closing time unavailable</span> : minutes <= 0 ? <span className="font-semibold text-board-warn">closing now</span> : <span className={cn(minutes <= 5 && "font-semibold text-board-warn")}>closes in {minutes} min</span>}</span>
         <span className="inline-flex items-center">{legs.length}-leg parlay<BookTag bet={bet} split={data.split} /></span>
       </div>
       <div className="mt-2">
         {legs.map((leg, index) => (
-          <div className="border-b border-board-line py-2 last:border-b-0" key={`${leg.side}-${leg.start}-${index}`}>
-            <div className="flex justify-between gap-3"><b className="text-[15.5px] font-semibold">{leg.side}</b><span className="font-semibold tabular-nums">{american(leg.price)}</span></div>
-            <div className="mt-[2px] text-[12px] text-board-muted">{leg.ga} v {leg.gb} · {leg.market} · {soccer ? "kicks off" : "tips"} {time(leg.start)}</div>
+          <div className="border-b border-board-line py-2 last:border-b-0" key={`${leg.side || "selection"}-${leg.start || "unknown"}-${index}`}>
+            <div className="flex justify-between gap-3"><b className="text-[15.5px] font-semibold">{leg.side || "Selection unavailable"}</b><span className="font-semibold tabular-nums">{american(leg.price)}</span></div>
+            <div className="mt-[2px] text-[12px] text-board-muted">{matchup(leg.ga, leg.gb)} · {leg.market || "Market unavailable"} · {soccer ? "kicks off" : "tips"} {time(leg.start)}</div>
           </div>
         ))}
       </div>
@@ -129,7 +134,7 @@ export function ParlayCard({ bet, data, scale }: BetCardProps) {
       </div>
       {!placeable && <div className={cn("mt-3", boardClasses.notice)}>Not placeable right now: board not live</div>}
       <div className={boardClasses.hint}>
-        The button loads all {legs.length} legs. In the {book} slip put <b>{usd(stake)} on the Parlay line</b> (not on the straight bets), check every leg is there, and check the parlay odds are about <b>{american(bet.price)}</b>.
+        The button loads all {legs.length} legs. In the {book} slip, {stake === null ? "choose a stake for the Parlay line" : <>put <b>{usd(stake)} on the Parlay line</b></>} (not on the straight bets), check every leg is there, and check the parlay odds are about <b>{american(bet.price)}</b>.
       </div>
       <SportsbookLinks bet={bet} placeable={placeable} />
       <DisabledActions />

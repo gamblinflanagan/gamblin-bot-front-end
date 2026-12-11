@@ -3,34 +3,34 @@ export type BetKind = "single" | "parlay";
 export type BetResult = "win" | "loss" | "push" | null;
 
 export interface BetLeg {
-  side: string;
-  price: number;
-  ga: string;
-  gb: string;
-  market: string;
-  start: string;
+  side: string | null;
+  price: number | null;
+  ga: string | null;
+  gb: string | null;
+  market: string | null;
+  start: string | null;
 }
 
 export interface Bet {
   key: string;
-  kind: BetKind;
-  league: League;
-  book: string;
+  kind: BetKind | null;
+  league: League | null;
+  book: string | null;
   eventId: string | null;
-  start: string;
-  ga: string;
-  gb: string;
+  start: string | null;
+  ga: string | null;
+  gb: string | null;
   fdName: string | null;
-  market: string;
-  side: string;
+  market: string | null;
+  side: string | null;
   line: number | string | null;
-  price: number;
-  stake: number;
+  price: number | null;
+  stake: number | null;
   app: string | null;
   web: string | null;
   armed: boolean;
   note: string | null;
-  legs?: BetLeg[];
+  legs?: BetLeg[] | null;
 }
 
 export interface Placement {
@@ -79,7 +79,7 @@ export interface Partner {
 export interface AddAll {
   n: number;
   app: string;
-  web: string;
+  web: string | null;
 }
 
 export interface BoardData {
