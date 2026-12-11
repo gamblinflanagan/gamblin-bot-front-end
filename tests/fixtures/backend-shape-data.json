@@ -78,6 +78,18 @@
       "slipIds": ["invented-slip-a", "invented-slip-b"],
       "armed": true,
       "note": null
+    },
+    {
+      "key": "invented-unknown-league",
+      "kind": "single",
+      "league": "invented-league",
+      "armed": true
+    },
+    {
+      "key": "invented-unknown-kind",
+      "kind": "invented-kind",
+      "league": "nba",
+      "armed": true
     }
   ],
   "mine": {},

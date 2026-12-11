@@ -54,6 +54,7 @@ export const board: BoardData = {
       ],
     },
   ],
+  invalidBetCount: 0,
   mine: {
     "placed-1": {
       status: "placed",

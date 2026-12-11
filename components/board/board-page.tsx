@@ -160,6 +160,12 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
         </nav>
       </header>
 
+      {data.invalidBetCount > 0 && (
+        <div className={cn(boardClasses.status, "mb-3")}>
+          {data.invalidBetCount} {data.invalidBetCount === 1 ? "bet" : "bets"} could not be displayed
+        </div>
+      )}
+
       {tab === "bets" && (
         <section id="v-bets" className={boardClasses.section}>
           {data.split && <p className={boardClasses.noteBubble}><b>Each bet is split in two:</b> half on FanDuel, half on BetMGM. Place both halves and tap <b>I placed it</b> on each. BetMGM’s line or odds can differ a little — the card shows BetMGM’s own.{anyFootballOrSoccer && <> <b>Football and soccer bets are FanDuel only.</b></>}</p>}
@@ -180,9 +186,11 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
               <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
             </div>
           )}
-          {todo.length === 0 && (waitingForCollection
-            ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Waiting for the first collection from the backend…</b>The board will update when data is available.</div>
-            : <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Nothing to place right now</b>New bets show up here about 10–60 minutes before tip. This page refreshes itself.</div>)}
+          {todo.length === 0 && (data.bets.length === 0 && data.invalidBetCount > 0
+            ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">No valid bets available</b>The board received bets, but none could be displayed safely.</div>
+            : waitingForCollection
+              ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Waiting for the first collection from the backend…</b>The board will update when data is available.</div>
+              : <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Nothing to place right now</b>New bets show up here about 10–60 minutes before tip. This page refreshes itself.</div>)}
           {singles.length > 0 && <div className={boardClasses.cardGrid}>{singles.map((bet) => <BetCard key={bet.key} bet={bet} data={data} scale={stakeScale(bet.league, partner, bankroll)} />)}</div>}
           {parlays.length > 0 && (
             <>

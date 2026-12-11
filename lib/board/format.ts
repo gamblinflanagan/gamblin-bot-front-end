@@ -54,10 +54,12 @@ export function leagueShare(league: string | null | undefined, partner: Partner)
   if (total <= 0) return 0;
   if (league === "fifa") return Number(partner.fifaBankroll || 0) / total;
   if (league === "nfl") return Number(partner.nflBankroll || 0) / total;
+  if (league != null && league !== "nba") return 0;
   return Number(partner.bankroll || 0) / total;
 }
 
 export function stakeScale(league: string | null | undefined, partner: Partner, bankroll: string): number {
+  if (league != null && !["nba", "nfl", "fifa"].includes(league)) return 1;
   const total = totalBankroll(partner);
   const mine = Number(bankroll);
   if (!total || !mine || mine <= 0) return 1;

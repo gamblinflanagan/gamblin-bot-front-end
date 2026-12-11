@@ -14,7 +14,7 @@ if (files.length !== 2) {
     const boardResult = boardResponseSchema.safeParse(boardInput);
     const statusResult = statusResponseSchema.safeParse(statusInput);
     const issues = [
-      ...(boardResult.success ? [] : boardResult.error.issues),
+      ...(boardResult.success ? boardResult.data.invalidBetIssues : boardResult.error.issues),
       ...(statusResult.success ? [] : statusResult.error.issues),
     ];
 

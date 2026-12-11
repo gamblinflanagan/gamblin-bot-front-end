@@ -81,13 +81,36 @@ describe("boardResponseSchema", () => {
     expect(parsed.bets[0]).toMatchObject({ why: "Invented explanation", slipIds: ["invented-slip-1", "invented-slip-2"] });
   });
 
-  it("still rejects a bet missing its backend-guaranteed key", () => {
+  it("accepts unknown upstream league and kind strings", () => {
+    const parsed = boardResponseSchema.parse({
+      ...board,
+      bets: [{ ...board.bets[0]!, league: "invented-league", kind: "invented-kind" }],
+    });
+
+    expect(parsed.bets[0]).toMatchObject({ league: "invented-league", kind: "invented-kind" });
+    expect(parsed.invalidBetCount).toBe(0);
+  });
+
+  it("omits a bet missing its backend-guaranteed key and reports its safe issue path", () => {
     const parsed = boardResponseSchema.safeParse({ ...board, bets: [omit(board.bets[0]!, "key")] });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.bets).toEqual([]);
+      expect(parsed.data.invalidBetCount).toBe(1);
+      expect(parsed.data.invalidBetIssues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: ["bets", 0, "key"], code: "invalid_type" }),
+      ]));
+    }
+  });
+
+  it("still rejects a malformed board envelope", () => {
+    const parsed = boardResponseSchema.safeParse(omit(board, "partner"));
 
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
       expect(parsed.error.issues).toEqual(expect.arrayContaining([
-        expect.objectContaining({ path: ["bets", 0, "key"], code: "invalid_type" }),
+        expect.objectContaining({ path: ["partner"], code: "invalid_type" }),
       ]));
     }
   });

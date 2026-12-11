@@ -2,19 +2,24 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { boardResponseSchema, recordResponseSchema, statusResponseSchema } from "@/lib/board/backend-schemas";
 import { formatBackendIssues } from "@/lib/backend-issues";
 import { getServerSession } from "@/lib/session";
 
 const responseSchemas = {
-  "/data": boardResponseSchema,
   "/record": recordResponseSchema,
   "/status": statusResponseSchema,
 };
-type BackendPath = keyof typeof responseSchemas;
+type BackendPath = "/data" | keyof typeof responseSchemas;
 
 function error(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+function invalidData(issues: z.core.$ZodIssue[]) {
+  for (const line of formatBackendIssues(issues)) console.error(line);
+  return error("Backend returned invalid data.", 502);
 }
 
 function configuredBackendUrl(path: BackendPath, development: boolean): URL | null {
@@ -44,8 +49,7 @@ export async function proxyBackendRequest(path: BackendPath) {
     return error("Authentication required.", 401);
   }
 
-  const schema = responseSchemas[path];
-  if (!schema) return error("Backend request failed.", 502);
+  if (path !== "/data" && !responseSchemas[path]) return error("Backend request failed.", 502);
 
   const url = configuredBackendUrl(path, development);
   const apiKey = process.env.BACKEND_API_KEY?.trim();
@@ -72,13 +76,21 @@ export async function proxyBackendRequest(path: BackendPath) {
     } catch {
       return error("Backend returned invalid data.", 502);
     }
-    const parsed = schema.safeParse(data);
-    if (!parsed.success) {
-      for (const line of formatBackendIssues(parsed.error.issues)) console.error(line);
-      return error("Backend returned invalid data.", 502);
+
+    let responseData: unknown;
+    if (path === "/data") {
+      const parsed = boardResponseSchema.safeParse(data);
+      if (!parsed.success) return invalidData(parsed.error.issues);
+      const { invalidBetIssues, ...boardData } = parsed.data;
+      for (const line of formatBackendIssues(invalidBetIssues)) console.error(line);
+      responseData = boardData;
+    } else {
+      const parsed = responseSchemas[path].safeParse(data);
+      if (!parsed.success) return invalidData(parsed.error.issues);
+      responseData = parsed.data;
     }
 
-    return NextResponse.json(parsed.data, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(responseData, { headers: { "Cache-Control": "private, no-store" } });
   } catch (cause) {
     if (cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError")) {
       return error("Backend request timed out.", 504);

@@ -1,6 +1,6 @@
-export type League = "nba" | "nfl" | "fifa";
-export type BetKind = "single" | "parlay";
-export type BetResult = "win" | "loss" | "push" | null;
+export type League = string;
+export type BetKind = string;
+export type BetResult = string | null;
 
 export interface BetLeg {
   side: string | null;
@@ -34,7 +34,7 @@ export interface Bet {
 }
 
 export interface Placement {
-  status: "placed" | "skipped";
+  status: string;
   key: string;
   pick: string;
   market: string;
@@ -89,6 +89,7 @@ export interface BoardData {
   title: string;
   partner: Partner;
   bets: Bet[];
+  invalidBetCount: number;
   mine: Record<string, Placement>;
   addAll: AddAll | null;
   today: SummaryBucket;
@@ -118,7 +119,7 @@ export interface RecordDay {
   placed: SummaryBucket;
 }
 
-export type RecordStatus = "placed" | "skipped" | "missed" | "open";
+export type RecordStatus = string;
 export type LedgerEntry = Omit<Placement, "locked"> & { locked?: boolean };
 
 export interface RecordRow {

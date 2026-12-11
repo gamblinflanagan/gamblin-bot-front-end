@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { american, minutesUntil, scaledStake, time, usd } from "@/lib/board/format";
 import type { Bet, BoardData } from "@/lib/board/types";
 import { boardClasses } from "./board-styles";
+import { LeagueTag } from "./league-tag";
 
 interface BetCardProps {
   bet: Bet;
@@ -21,8 +22,7 @@ function BookTag({ bet, split }: { bet: Bet; split: boolean }) {
   const mgm = bet.book === "betmgm";
   return (
     <>
-      {bet.league === "nfl" && <span className={cn(boardClasses.chip, boardClasses.footballChip)}>Football</span>}
-      {bet.league === "fifa" && <span className={cn(boardClasses.chip, boardClasses.soccerChip)}>Soccer</span>}
+      <LeagueTag league={bet.league} />
       {split && <span className={cn(boardClasses.chip, mgm ? boardClasses.mgmChip : boardClasses.fdChip)}>{mgm ? "BetMGM" : "FanDuel"}</span>}
     </>
   );

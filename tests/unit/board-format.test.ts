@@ -17,5 +17,7 @@ describe("board formatting", () => {
     expect(stakeScale("nfl", partner, "500")).toBe(0.1);
     expect(scaledStake(100, 0.3)).toBe(30);
     expect(stakeScale("nba", partner, "invalid")).toBe(1);
+    expect(stakeScale("invented-league", partner, "500")).toBe(1);
+    expect(stakeScale(null, partner, "500")).toBe(0.3);
   });
 });

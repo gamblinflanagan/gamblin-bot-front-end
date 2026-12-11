@@ -176,6 +176,55 @@ describe("Python backend proxy", () => {
     await expectMarkersRemoved(response, payload);
   });
 
+  it("keeps valid bets, counts malformed items, and exposes only safe diagnostics", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const validBet = board.bets[0]!;
+    const malformedBet = {
+      ...board.bets[1]!,
+      key: 42,
+      private: "private-malformed-bet-marker",
+    };
+    const payload = { ...board, bets: [validBet, malformedBet] };
+    vi.stubGlobal("fetch", successfulFetch(payload));
+
+    const response = await proxyBackendRequest("/data");
+    expect(response.status).toBe(200);
+    expectPrivateNoStore(response);
+    expect(await response.clone().json()).toEqual({
+      ...board,
+      bets: [validBet],
+      invalidBetCount: 1,
+    });
+    const responseBody = await response.clone().text();
+    await expectMarkersRemoved(response, payload);
+    expect(responseBody).not.toContain("invalidBetIssues");
+    expect(errorSpy).toHaveBeenCalledWith("bets[].key: invalid_type (expected string, received number)");
+    expect(errorSpy.mock.calls.flat().join("\n")).not.toContain("private-malformed-bet-marker");
+  });
+
+  it("returns a board with an exact count when no bets are valid", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", successfulFetch({ ...board, bets: [{ ...board.bets[0]!, key: null }] }));
+
+    const response = await proxyBackendRequest("/data");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ...board, bets: [], invalidBetCount: 1 });
+    expect(errorSpy).toHaveBeenCalledWith("bets[].key: invalid_type (expected string, received null)");
+  });
+
+  it("keeps top-level board schema failures as a generic 502", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const payload = { ...board };
+    delete (payload as Partial<typeof board>).partner;
+    vi.stubGlobal("fetch", successfulFetch(payload));
+
+    const response = await proxyBackendRequest("/data");
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "Backend returned invalid data." });
+    expectPrivateNoStore(response);
+    expect(errorSpy).toHaveBeenCalledWith("partner: invalid_type (expected object, received undefined)");
+  });
+
   it("allows localhost HTTP only in the exact development environment", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("BACKEND_API_URL", "http://127.0.0.1:8000/");

@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-const league = z.enum(["nba", "nfl", "fifa"]);
-const betKind = z.enum(["single", "parlay"]);
+const league = z.string();
+const betKind = z.string();
 const nullableString = z.string().nullish().transform((value) => value ?? null);
 const nullableNumber = z.number().nullish().transform((value) => value ?? null);
-const betResult = z.enum(["win", "loss", "push"]).nullish().transform((value) => value ?? null);
+const betResult = z.string().nullish().transform((value) => value ?? null);
 const line = z.union([z.number(), z.string()]).nullish().transform((value) => value ?? null);
 
 const summaryBucket = z.object({
@@ -20,7 +20,7 @@ const summaryBucket = z.object({
 }).strip();
 
 const placement = z.object({
-  status: z.enum(["placed", "skipped"]),
+  status: z.string(),
   key: z.string(),
   pick: z.string(),
   market: z.string(),
@@ -51,7 +51,7 @@ const betLeg = z.object({
   start: nullableString,
 }).strip();
 
-const bet = z.object({
+export const betResponseSchema = z.object({
   key: z.string(),
   kind: betKind.nullish().transform((value) => value ?? null),
   league: league.nullish().transform((value) => value ?? null),
@@ -75,6 +75,29 @@ const bet = z.object({
   legs: z.array(betLeg).nullish(),
 }).strip();
 
+const bets = z.array(z.unknown()).transform((items) => {
+  const validBets: z.infer<typeof betResponseSchema>[] = [];
+  const invalidBetIssues: z.core.$ZodIssue[] = [];
+
+  items.forEach((item, index) => {
+    const parsed = betResponseSchema.safeParse(item);
+    if (parsed.success) {
+      validBets.push(parsed.data);
+    } else {
+      invalidBetIssues.push(...parsed.error.issues.map((issue) => ({
+        ...issue,
+        path: ["bets", index, ...issue.path],
+      })));
+    }
+  });
+
+  return {
+    bets: validBets,
+    invalidBetCount: items.length - validBets.length,
+    invalidBetIssues,
+  };
+});
+
 const addAll = z.object({
   n: z.number(),
   app: z.string(),
@@ -83,7 +106,7 @@ const addAll = z.object({
 
 export const boardResponseSchema = z.object({
   ok: z.boolean(),
-  bets: z.array(bet),
+  bets,
   mine: z.record(z.string(), placement),
   partner: z.object({
     id: z.string(),
@@ -102,7 +125,7 @@ export const boardResponseSchema = z.object({
   addAll,
   alerts: z.string(),
   alertsNote: nullableString,
-}).strip();
+}).strip().transform(({ bets: validatedBets, ...board }) => ({ ...board, ...validatedBets }));
 
 const scope = z.object({
   placed: summaryBucket,
@@ -137,7 +160,7 @@ const recordRow = z.object({
   market: nullableString,
   book: nullableString,
   league: league.nullish().transform((value) => value ?? null),
-  status: z.enum(["placed", "skipped", "missed", "open"]),
+  status: z.string(),
   offered,
   placed: ledgerPlacement.nullish().transform((value) => value ?? null),
   skipped: ledgerPlacement.nullish().transform((value) => value ?? null),

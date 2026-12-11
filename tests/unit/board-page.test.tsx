@@ -53,4 +53,39 @@ describe("BoardPage", () => {
     expect(localStorage.getItem("pb-alert-tip")).toBe("test-topic");
     expect(screen.queryByText("Get a ping when new bets arrive")).not.toBeInTheDocument();
   });
+
+  it("renders valid bets beside an exact invalid-bet notice", () => {
+    render(<BoardPage data={{ ...board, bets: [board.bets[0]!], invalidBetCount: 1 }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByText("ALPHA -2.5", { selector: ".flex-1" })).toBeInTheDocument();
+    expect(screen.getByText("1 bet could not be displayed")).toBeInTheDocument();
+    expect(screen.queryByText(/bets\[\]/)).not.toBeInTheDocument();
+  });
+
+  it("shows a clear zero-valid-bets state and keeps the count visible on other tabs", async () => {
+    const user = userEvent.setup();
+    render(<BoardPage data={{ ...board, bets: [], invalidBetCount: 2 }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByText("No valid bets available")).toBeInTheDocument();
+    expect(screen.getByText("2 bets could not be displayed")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Record" }));
+    expect(screen.getByText("2 bets could not be displayed")).toBeInTheDocument();
+  });
+
+  it("uses the generic card and neutral result styling for unknown upstream strings", async () => {
+    const user = userEvent.setup();
+    const unknownBet = { ...board.bets[0]!, kind: "invented-kind", league: "invented-league" };
+    const unknownPlacement = { ...board.mine["placed-1"]!, league: "invented-league", result: "invented-result" };
+    render(<BoardPage data={{ ...board, bets: [unknownBet], mine: { "placed-1": unknownPlacement } }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByText("Other league")).toBeInTheDocument();
+    expect(screen.getByText("ALPHA -2.5", { selector: ".flex-1" })).toBeInTheDocument();
+    expect(screen.queryByText("Parlay, one ticket")).not.toBeInTheDocument();
+    expect(screen.queryByText("invented-league")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Placed/ }));
+    expect(screen.getByText("updated")).toBeInTheDocument();
+    expect(screen.queryByText("invented-result")).not.toBeInTheDocument();
+  });
 });
