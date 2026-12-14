@@ -9,6 +9,8 @@ import { board, record, status } from "../fixtures/board";
 vi.mock("@/lib/board/use-record", () => ({ useRecord: vi.fn() }));
 
 const NOW = Date.parse("2026-11-10T12:00:00.000Z");
+const ADD_ALL = { n: 2, app: "https://example.test/add-all-app", web: "https://example.test/add-all-web" };
+const ADD_ALL_WARNING = "Some bets have started, so Add all is off. Add the remaining bets one at a time.";
 
 function betAt(key: string, offsetMs: number, kind = "single"): Bet {
   const template = kind === "parlay" ? board.bets[1]! : board.bets[0]!;
@@ -170,15 +172,55 @@ describe("BoardPage", () => {
     expect(screen.getByText("No upcoming bets right now")).toBeInTheDocument();
   });
 
-  it("distinguishes all-started from invalid bets and leaves addAll unchanged", () => {
-    const addAll = { n: 2, app: "https://example.test/add-all-app", web: "https://example.test/add-all-web" };
-    render(<BoardPage data={{ ...board, bets: [betAt("started", -1_000)], invalidBetCount: 2, addAll }} status={status} error={null} lastSuccessAt={1} />);
+  it("shows the add-all warning for a past single on first render without changing invalid counts", () => {
+    render(<BoardPage data={{ ...board, bets: [betAt("started", -1_000)], invalidBetCount: 2, addAll: ADD_ALL }} status={status} error={null} lastSuccessAt={1} />);
 
     expect(screen.getByText("No upcoming bets right now")).toBeInTheDocument();
     expect(screen.queryByText("No valid bets available")).not.toBeInTheDocument();
     expect(screen.getByText("2 bets could not be displayed")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toHaveAttribute("href", addAll.app);
-    expect(screen.getByRole("link", { name: "browser" })).toHaveAttribute("href", addAll.web);
+    expect(screen.getByText(ADD_ALL_WARNING)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Add all/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "browser" })).not.toBeInTheDocument();
+  });
+
+  it("shows add-all links when no singles have started", () => {
+    render(<BoardPage data={{ ...board, bets: [betAt("future", 60_000)], addAll: ADD_ALL }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toHaveAttribute("href", ADD_ALL.app);
+    expect(screen.getByRole("link", { name: "browser" })).toHaveAttribute("href", ADD_ALL.web);
+    expect(screen.queryByText(ADD_ALL_WARNING)).not.toBeInTheDocument();
+  });
+
+  it("disables add-all when a single starts without refetching or removing remaining bet links", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<BoardPage data={{ ...board, bets: [betAt("first", 60_000), betAt("second", 120_000)], addAll: ADD_ALL }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(61_000));
+
+    expect(screen.getByText(ADD_ALL_WARNING)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Add all/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "browser" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "FanDuel app" })).toHaveAttribute("href", "https://example.com/app");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps add-all links when only a parlay has started", () => {
+    render(<BoardPage data={{ ...board, bets: [betAt("started-parlay", -1_000, "parlay")], addAll: ADD_ALL }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toHaveAttribute("href", ADD_ALL.app);
+    expect(screen.getByRole("link", { name: "browser" })).toHaveAttribute("href", ADD_ALL.web);
+    expect(screen.queryByText(ADD_ALL_WARNING)).not.toBeInTheDocument();
+  });
+
+  it("keeps add-all links for a single with an invalid start", () => {
+    const invalidStart = { ...betAt("invalid-start", 60_000), start: "not-a-date" };
+    render(<BoardPage data={{ ...board, bets: [invalidStart], addAll: ADD_ALL }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toHaveAttribute("href", ADD_ALL.app);
+    expect(screen.getByRole("link", { name: "browser" })).toHaveAttribute("href", ADD_ALL.web);
+    expect(screen.queryByText(ADD_ALL_WARNING)).not.toBeInTheDocument();
   });
 
   it("leaves Placed and Record ledger history visible for started bets", async () => {
