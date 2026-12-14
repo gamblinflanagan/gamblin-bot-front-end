@@ -1,15 +1,37 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardPage } from "@/components/board/board-page";
 import { useRecord } from "@/lib/board/use-record";
+import type { Bet } from "@/lib/board/types";
 import { board, record, status } from "../fixtures/board";
 
 vi.mock("@/lib/board/use-record", () => ({ useRecord: vi.fn() }));
 
+const NOW = Date.parse("2026-11-10T12:00:00.000Z");
+
+function betAt(key: string, offsetMs: number, kind = "single"): Bet {
+  const template = kind === "parlay" ? board.bets[1]! : board.bets[0]!;
+  return {
+    ...template,
+    key,
+    kind,
+    side: `${key} selection`,
+    start: new Date(NOW + offsetMs).toISOString(),
+    legs: template.legs?.map((leg, index) => ({ ...leg, side: `${key} leg ${index}` })),
+  };
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
   localStorage.clear();
   vi.mocked(useRecord).mockReturnValue({ data: record, error: null, loading: false, lastSuccessAt: 1, refresh: vi.fn() });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("BoardPage", () => {
@@ -25,7 +47,7 @@ describe("BoardPage", () => {
   });
 
   it("persists bankroll scaling and the selected record tab", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
     render(<BoardPage data={board} status={status} error={null} lastSuccessAt={1} />);
 
     await user.type(screen.getByLabelText("Your bankroll ($)"), "500");
@@ -42,7 +64,7 @@ describe("BoardPage", () => {
   it("restores preferences and dismisses the alert topic", async () => {
     localStorage.setItem("pb-tab", "placed");
     localStorage.setItem("pb-mybank", "250");
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
     render(<BoardPage data={board} status={status} error={null} lastSuccessAt={1} />);
 
     expect(screen.getByText(/BETA \+3\.5/, { selector: ".font-bold" })).toBeInTheDocument();
@@ -63,7 +85,7 @@ describe("BoardPage", () => {
   });
 
   it("shows a clear zero-valid-bets state and keeps the count visible on other tabs", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
     render(<BoardPage data={{ ...board, bets: [], invalidBetCount: 2 }} status={status} error={null} lastSuccessAt={1} />);
 
     expect(screen.getByText("No valid bets available")).toBeInTheDocument();
@@ -74,7 +96,7 @@ describe("BoardPage", () => {
   });
 
   it("uses the generic card and neutral result styling for unknown upstream strings", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
     const unknownBet = { ...board.bets[0]!, kind: "invented-kind", league: "invented-league" };
     const unknownPlacement = { ...board.mine["placed-1"]!, league: "invented-league", result: "invented-result" };
     render(<BoardPage data={{ ...board, bets: [unknownBet], mine: { "placed-1": unknownPlacement } }} status={status} error={null} lastSuccessAt={1} />);
@@ -87,5 +109,114 @@ describe("BoardPage", () => {
     await user.click(screen.getByRole("button", { name: /Placed/ }));
     expect(screen.getByText("updated")).toBeInTheDocument();
     expect(screen.queryByText("invented-result")).not.toBeInTheDocument();
+  });
+
+  it("hides past singles on first render and counts only upcoming bets", () => {
+    const past = betAt("past-single", -1_000);
+    const future = betAt("future-single", 60_000);
+    render(<BoardPage data={{ ...board, bets: [past, future] }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.queryByText("past-single selection")).not.toBeInTheDocument();
+    expect(screen.getByText("future-single selection")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /To place/ })).getByText("1")).toBeInTheDocument();
+  });
+
+  it("filters parlays by bet-level start and preserves the future parlay count", () => {
+    const past = betAt("past-parlay", -1_000, "parlay");
+    const future = betAt("future-parlay", 60_000, "parlay");
+    render(<BoardPage data={{ ...board, bets: [past, future] }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.queryByText("past-parlay leg 0")).not.toBeInTheDocument();
+    expect(screen.getByText("future-parlay leg 0")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Parlays · 1" })).toBeInTheDocument();
+  });
+
+  it("keeps null, missing, and invalid starts visible with unavailable-time text", () => {
+    const nullStart = { ...betAt("null-start", 60_000), start: null };
+    const missingStart = betAt("missing-start", 60_000);
+    delete (missingStart as { start?: string | null }).start;
+    const invalidStart = { ...betAt("invalid-start", 60_000), start: "not-a-date" };
+    render(<BoardPage data={{ ...board, bets: [nullStart, missingStart, invalidStart] }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByText("null-start selection")).toBeInTheDocument();
+    expect(screen.getByText("missing-start selection")).toBeInTheDocument();
+    expect(screen.getByText("invalid-start selection")).toBeInTheDocument();
+    expect(screen.getAllByText("start time unavailable")).toHaveLength(3);
+  });
+
+  it("removes cards at successive start times without refetching", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<BoardPage data={{ ...board, bets: [betAt("first", 60_000), betAt("second", 120_000)] }} status={status} error={null} lastSuccessAt={1} />);
+
+    act(() => vi.advanceTimersByTime(61_000));
+    expect(screen.queryByText("first selection")).not.toBeInTheDocument();
+    expect(screen.getByText("second selection")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /To place/ })).getByText("1")).toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.queryByText("second selection")).not.toBeInTheDocument();
+    expect(screen.getByText("No upcoming bets right now")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not flash an already-started bet from a replacement poll result", () => {
+    const { rerender } = render(<BoardPage data={{ ...board, bets: [betAt("initial", 120_000)] }} status={status} error={null} lastSuccessAt={1} />);
+    vi.setSystemTime(NOW + 61_000);
+
+    rerender(<BoardPage data={{ ...board, bets: [betAt("new-started", 30_000)] }} status={status} error={null} lastSuccessAt={2} />);
+
+    expect(screen.queryByText("new-started selection")).not.toBeInTheDocument();
+    expect(screen.getByText("No upcoming bets right now")).toBeInTheDocument();
+  });
+
+  it("distinguishes all-started from invalid bets and leaves addAll unchanged", () => {
+    const addAll = { n: 2, app: "https://example.test/add-all-app", web: "https://example.test/add-all-web" };
+    render(<BoardPage data={{ ...board, bets: [betAt("started", -1_000)], invalidBetCount: 2, addAll }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByText("No upcoming bets right now")).toBeInTheDocument();
+    expect(screen.queryByText("No valid bets available")).not.toBeInTheDocument();
+    expect(screen.getByText("2 bets could not be displayed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toHaveAttribute("href", addAll.app);
+    expect(screen.getByRole("link", { name: "browser" })).toHaveAttribute("href", addAll.web);
+  });
+
+  it("leaves Placed and Record ledger history visible for started bets", async () => {
+    const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
+    const placed = board.mine["placed-1"]!;
+    vi.mocked(useRecord).mockReturnValue({
+      data: {
+        ...record,
+        rows: [{
+          key: placed.key,
+          start: placed.start,
+          eventId: "event-1",
+          kind: placed.kind,
+          match: placed.match,
+          market: placed.market,
+          book: placed.book,
+          league: placed.league,
+          status: "placed",
+          offered: { side: placed.pick, price: placed.price, stake: placed.stake, at: placed.at },
+          placed,
+          skipped: null,
+          result: null,
+          score: null,
+          pnl: null,
+          late: false,
+        }],
+      },
+      error: null,
+      loading: false,
+      lastSuccessAt: 1,
+      refresh: vi.fn(),
+    });
+    localStorage.setItem("pb-tab", "placed");
+    render(<BoardPage data={{ ...board, bets: [betAt("started", -1_000)] }} status={status} error={null} lastSuccessAt={1} />);
+
+    expect(screen.getByText(/BETA \+3\.5/, { selector: ".font-bold" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Record" }));
+    expect(screen.getByText("By day")).toBeInTheDocument();
+    expect(screen.getByText(/BETA \+3\.5/, { selector: ".font-bold" })).toBeInTheDocument();
   });
 });

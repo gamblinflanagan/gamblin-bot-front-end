@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { EMPTY_BUCKET, signed, stakeScale, time, usd } from "@/lib/board/format";
 import type { BoardData, Placement, RecordData, RecordRow, StatusData } from "@/lib/board/types";
 import { useRecord } from "@/lib/board/use-record";
+import { useStartedFilter } from "@/lib/board/use-started-filter";
 import { BetCard, ParlayCard } from "./bet-cards";
 import { boardClasses } from "./board-styles";
 import { FreshnessBanner } from "./freshness-banner";
@@ -61,17 +62,19 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
   const [bankroll, setBankroll] = useState(storedBankroll);
   const [alertHidden, setAlertHidden] = useState(() => alertIsHidden(data.alerts));
   const recordState = useRecord(tab === "record");
+  const visibleBets = useStartedFilter(data.bets);
   const partner = data.partner;
   const hasFootball = Number(partner.nflBankroll || 0) > 0;
   const hasSoccer = Number(partner.fifaBankroll || 0) > 0;
   const multi = hasFootball || hasSoccer;
   const placements = Object.entries(data.mine || {}).sort(([, a], [, b]) => a.start.localeCompare(b.start));
-  const todo = data.bets.filter((bet) => !data.mine[bet.key]);
+  const todo = visibleBets.filter((bet) => !data.mine[bet.key]);
   const singles = todo.filter((bet) => bet.kind !== "parlay");
   const parlays = todo.filter((bet) => bet.kind === "parlay");
   const pending = placements.filter(([, placement]) => placement.status === "placed" && !placement.result).length;
   const anyFootballOrSoccer = singles.some((bet) => bet.league === "nfl" || bet.league === "fifa");
   const waitingForCollection = status?.initialized === false;
+  const allBetsStarted = data.bets.length > 0 && visibleBets.length === 0;
 
   useEffect(() => {
     document.title = data.title || "Picks board";
@@ -188,9 +191,11 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
           )}
           {todo.length === 0 && (data.bets.length === 0 && data.invalidBetCount > 0
             ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">No valid bets available</b>The board received bets, but none could be displayed safely.</div>
-            : waitingForCollection
-              ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Waiting for the first collection from the backend…</b>The board will update when data is available.</div>
-              : <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Nothing to place right now</b>New bets show up here about 10–60 minutes before tip. This page refreshes itself.</div>)}
+            : allBetsStarted
+              ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">No upcoming bets right now</b>Started bets are hidden. New bets show up here about 10–60 minutes before tip.</div>
+              : waitingForCollection
+                ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Waiting for the first collection from the backend…</b>The board will update when data is available.</div>
+                : <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">Nothing to place right now</b>New bets show up here about 10–60 minutes before tip. This page refreshes itself.</div>)}
           {singles.length > 0 && <div className={boardClasses.cardGrid}>{singles.map((bet) => <BetCard key={bet.key} bet={bet} data={data} scale={stakeScale(bet.league, partner, bankroll)} />)}</div>}
           {parlays.length > 0 && (
             <>
