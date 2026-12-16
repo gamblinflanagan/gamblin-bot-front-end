@@ -63,8 +63,6 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
   const [alertHidden, setAlertHidden] = useState(() => alertIsHidden(data.alerts));
   const recordState = useRecord(tab === "record");
   const visibleBets = useStartedFilter(data.bets);
-  const visibleBetKeys = new Set(visibleBets.map((bet) => bet.key));
-  const hasStartedSingle = data.bets.some((bet) => bet.kind !== "parlay" && !visibleBetKeys.has(bet.key));
   const partner = data.partner;
   const hasFootball = Number(partner.nflBankroll || 0) > 0;
   const hasSoccer = Number(partner.fifaBankroll || 0) > 0;
@@ -184,15 +182,13 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
               <div className={boardClasses.hint}>New bets arrive bundled in one ping, a few minutes apart at most; tap it to open this board. <a className={cn("rounded-[4px] font-semibold text-board-fd underline-offset-2 hover:underline", boardClasses.focusRing)} href="#hide-alert" onClick={(event) => { event.preventDefault(); hideAlert(); }}>Hide this</a></div>
             </Card>
           )}
-          {data.addAll && data.live && (hasStartedSingle ? (
-            <p className={boardClasses.noteBubble}>Some bets have started, so Add all is off. Add the remaining bets one at a time.</p>
-          ) : (
+          {data.addAll && data.live && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <Button asChild className={cn(boardClasses.smallButton, boardClasses.fdButton)}><a href={data.addAll.app} target="_blank" rel="noopener noreferrer">Add all {data.addAll.n} (app)</a></Button>
               {data.addAll.web && <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>}
               <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
             </div>
-          ))}
+          )}
           {todo.length === 0 && (data.bets.length === 0 && data.invalidBetCount > 0
             ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">No valid bets available</b>The board received bets, but none could be displayed safely.</div>
             : allBetsStarted
