@@ -29,6 +29,7 @@ interface BoardPageProps {
   status: StatusData | null;
   error: string | null;
   lastSuccessAt: number | null;
+  onRefresh: () => void;
 }
 
 function storedTab(): Tab {
@@ -57,7 +58,7 @@ function alertIsHidden(topic: string): boolean {
   }
 }
 
-export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps) {
+export function BoardPage({ data, status, error, lastSuccessAt, onRefresh }: BoardPageProps) {
   const [tab, setTab] = useState<Tab>(storedTab);
   const [bankroll, setBankroll] = useState(storedBankroll);
   const [alertHidden, setAlertHidden] = useState(() => alertIsHidden(data.alerts));
@@ -187,6 +188,7 @@ export function BoardPage({ data, status, error, lastSuccessAt }: BoardPageProps
               <Button asChild className={cn(boardClasses.smallButton, boardClasses.fdButton)}><a href={data.addAll.app} target="_blank" rel="noopener noreferrer">Add all {data.addAll.n} (app)</a></Button>
               {data.addAll.web && <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>}
               <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
+              <Button type="button" className={cn(boardClasses.smallButton, "ml-auto")} onClick={onRefresh}>Refresh</Button>
             </div>
           )}
           {todo.length === 0 && (data.bets.length === 0 && data.invalidBetCount > 0
