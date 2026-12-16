@@ -66,6 +66,12 @@ export function stakeScale(league: string | null | undefined, partner: Partner, 
   return (mine / total) * leagueShare(league, partner);
 }
 
+export function roundStake(value: number): number {
+  return Math.round(value / 5) * 5;
+}
+
 export function scaledStake(stake: number | null | undefined, factor: number): number {
-  return Math.round((Number(stake) || 0) * factor * 100) / 100;
+  const scaled = (Number(stake) || 0) * factor;
+  if (factor === 1) return Math.round(scaled * 100) / 100;
+  return roundStake(scaled);
 }

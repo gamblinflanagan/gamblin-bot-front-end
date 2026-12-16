@@ -24,3 +24,20 @@ describe("bet cards with missing matchups", () => {
     expect(screen.queryByText(/null v null/)).not.toBeInTheDocument();
   });
 });
+
+describe("bankroll-scaled stakes", () => {
+  it("rounds the displayed single stake and preserves the source stake", () => {
+    const bet = { ...board.bets[0]!, stake: 44 };
+    render(<BetCard bet={bet} data={board} scale={0.5} />);
+
+    expect(screen.getByText("($44)").parentElement).toHaveTextContent("$20 ($44)");
+  });
+
+  it("uses the same rounded stake in parlay instructions", () => {
+    const bet = { ...board.bets[1]!, stake: 44 };
+    render(<ParlayCard bet={bet} data={board} scale={0.5} />);
+
+    expect(screen.getByText("$20 on the Parlay line")).toBeInTheDocument();
+    expect(screen.getByText("($44)").parentElement).toHaveTextContent("$20 ($44)");
+  });
+});
