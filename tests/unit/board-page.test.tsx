@@ -196,6 +196,26 @@ describe("BoardPage", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("shows add-all and Refresh controls when the board is paused", () => {
+    render(<BoardPage data={{ ...board, live: false, addAll: ADD_ALL }} status={status} error={null} lastSuccessAt={1} onRefresh={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: "Add all 2 (app)" })).toHaveAttribute("href", ADD_ALL.app);
+    expect(screen.getByRole("link", { name: "browser" })).toHaveAttribute("href", ADD_ALL.web);
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  });
+
+  it("keeps Refresh available and usable when add-all URLs are absent", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "Authentication required." }, { status: 401 })));
+    const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
+    const onRefresh = vi.fn();
+    render(<BoardPage data={{ ...board, addAll: null }} status={status} error={null} lastSuccessAt={1} onRefresh={onRefresh} />);
+
+    expect(screen.queryByRole("link", { name: /Add all/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "browser" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
   it("refreshes board data from the right-aligned button in the add-all row", async () => {
     const user = userEvent.setup({ advanceTimers: (delay) => vi.advanceTimersByTime(delay) });
     const onRefresh = vi.fn();

@@ -186,14 +186,16 @@ export function BoardPage({ data, status, error, lastSuccessAt, onRefresh }: Boa
               <div className={boardClasses.hint}>New bets arrive bundled in one ping, a few minutes apart at most; tap it to open this board. <a className={cn("rounded-[4px] font-semibold text-board-fd underline-offset-2 hover:underline", boardClasses.focusRing)} href="#hide-alert" onClick={(event) => { event.preventDefault(); hideAlert(); }}>Hide this</a></div>
             </Card>
           )}
-          {data.addAll && data.live && (
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Button asChild className={cn(boardClasses.smallButton, boardClasses.fdButton)}><a href={data.addAll.app} target="_blank" rel="noopener noreferrer">Add all {data.addAll.n} (app)</a></Button>
-              {data.addAll.web && <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>}
-              <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
-              <RefreshButton {...manualRefresh} />
-            </div>
-          )}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            {data.addAll && (
+              <>
+                <Button asChild className={cn(boardClasses.smallButton, boardClasses.fdButton)}><a href={data.addAll.app} target="_blank" rel="noopener noreferrer">Add all {data.addAll.n} (app)</a></Button>
+                {data.addAll.web && <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>}
+                <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
+              </>
+            )}
+            <RefreshButton {...manualRefresh} />
+          </div>
           {todo.length === 0 && (data.bets.length === 0 && data.invalidBetCount > 0
             ? <div className={boardClasses.empty}><b className="mb-1 block text-[16px] font-semibold text-board-ink">No valid bets available</b>The board received bets, but none could be displayed safely.</div>
             : allBetsStarted
