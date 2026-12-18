@@ -33,11 +33,14 @@ The browser calls same-origin Next.js endpoints, never Python directly:
 
 | Browser request | Python request | Behavior |
 | --- | --- | --- |
-| `/api/data` | `/data` | Board load and 30-second polling |
-| `/api/status` | `/status` | Collection/freshness state with the board |
-| `/api/record` | `/record` | Loads when Record is selected, then polls every 60 seconds |
+| `GET /api/data` | `GET /data` | Board load and 30-second polling |
+| `GET /api/status` | `GET /status` | Collection/freshness state with the board and manual-refresh polling |
+| `GET /api/record` | `GET /record` | Loads when Record is selected, then polls every 60 seconds |
+| `POST /api/refresh` | `POST /refresh` | Queues or joins one manual collection; returns its accepted state or cooldown |
 
 The proxy permits anonymous requests only when `NODE_ENV` is exactly `development`. Production proxy requests independently validate the session, require `BACKEND_API_KEY`, and use an HTTPS `BACKEND_API_URL`; only localhost HTTP is allowed in development. Fixed backend paths are requested once with a 10-second timeout, explicit bearer/request-ID headers, and no forwarded client query, cookies, or headers. Zod recursively strips every non-allowlisted backend field before any response reaches the browser. Responses are private and not cached; backend failures return generic errors. The board retains its last good data during later request failures.
+
+The three data proxies export GET only; `/api/refresh` exports POST only. Manual refresh additionally requires an Origin exactly matching `BETTER_AUTH_URL` or `BETTER_AUTH_TRUSTED_ORIGINS`, rejects query parameters, and ignores the incoming body rather than forwarding it. Its allowlisted 202 response contains only `accepted` and `requestedAt`; a 429 contains only `retryAfterSeconds` and `Retry-After`. The button polls the existing status endpoint every two seconds for at most 90 seconds, then reuses the normal board/status and selected Record refresh paths.
 
 The Python payload can still contain private local-board settings and ledger data. Do not expose the Python server directly or deploy this unversioned local API as a public production service; the Next.js proxy is the sanitizing boundary.
 

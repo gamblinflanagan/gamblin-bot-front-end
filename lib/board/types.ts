@@ -180,4 +180,5 @@ export interface StatusData {
   interval: "minute" | "hour";
   intervalSeconds: number;
   nextAttemptAt: string | null;
+  collecting?: boolean;
 }

@@ -197,4 +197,5 @@ export const statusResponseSchema = z.object({
   interval: z.enum(["minute", "hour"]),
   intervalSeconds: z.number(),
   nextAttemptAt: nullableString,
+  collecting: z.boolean().optional(),
 }).strip();

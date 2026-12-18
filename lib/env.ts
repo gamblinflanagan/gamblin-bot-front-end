@@ -86,6 +86,29 @@ export function getAuthEnvironment(env: Record<string, string | undefined> = pro
   };
 }
 
+export function isTrustedRequestOrigin(origin: string | null, env: Record<string, string | undefined> = process.env): boolean {
+  if (!origin) return false;
+  const production = env.NODE_ENV === "production";
+  const configured = [
+    env.BETTER_AUTH_URL?.trim() || "",
+    ...(env.BETTER_AUTH_TRUSTED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean),
+  ].filter(Boolean);
+
+  try {
+    const requestOrigin = new URL(origin);
+    if (requestOrigin.origin !== origin || !validHttpOrigin(origin, production)) return false;
+    return configured.some((value) => {
+      try {
+        return validHttpOrigin(value, production) && new URL(value).origin === requestOrigin.origin;
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
 export function isAuthConfigured(): boolean {
   return getAuthEnvironment() !== null;
 }

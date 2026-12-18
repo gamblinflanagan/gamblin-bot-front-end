@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { EMPTY_BUCKET, signed, stakeScale, time, usd } from "@/lib/board/format";
 import type { BoardData, Placement, RecordData, RecordRow, StatusData } from "@/lib/board/types";
 import { useRecord } from "@/lib/board/use-record";
+import { useManualRefresh } from "@/lib/board/use-manual-refresh";
 import { useStartedFilter } from "@/lib/board/use-started-filter";
 import { BetCard, ParlayCard } from "./bet-cards";
 import { boardClasses } from "./board-styles";
 import { FreshnessBanner } from "./freshness-banner";
 import { PlacedItem } from "./placed-item";
+import { RefreshButton } from "./refresh-button";
 import { Stat } from "./stat";
 
 type Tab = "bets" | "placed" | "record";
@@ -63,6 +65,7 @@ export function BoardPage({ data, status, error, lastSuccessAt, onRefresh }: Boa
   const [bankroll, setBankroll] = useState(storedBankroll);
   const [alertHidden, setAlertHidden] = useState(() => alertIsHidden(data.alerts));
   const recordState = useRecord(tab === "record");
+  const manualRefresh = useManualRefresh({ onRefresh, recordSelected: tab === "record", onRecordRefresh: recordState.refresh });
   const visibleBets = useStartedFilter(data.bets);
   const partner = data.partner;
   const hasFootball = Number(partner.nflBankroll || 0) > 0;
@@ -188,7 +191,7 @@ export function BoardPage({ data, status, error, lastSuccessAt, onRefresh }: Boa
               <Button asChild className={cn(boardClasses.smallButton, boardClasses.fdButton)}><a href={data.addAll.app} target="_blank" rel="noopener noreferrer">Add all {data.addAll.n} (app)</a></Button>
               {data.addAll.web && <Button asChild className={boardClasses.smallButton}><a href={data.addAll.web} target="_blank" rel="noopener noreferrer">browser</a></Button>}
               <span className="text-[12.5px] text-board-muted">Keep them as singles, one stake each.</span>
-              <Button type="button" className={cn(boardClasses.smallButton, "ml-auto")} onClick={onRefresh}>Refresh</Button>
+              <RefreshButton {...manualRefresh} />
             </div>
           )}
           {todo.length === 0 && (data.bets.length === 0 && data.invalidBetCount > 0
